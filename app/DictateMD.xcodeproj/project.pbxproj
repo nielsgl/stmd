@@ -18,6 +18,9 @@
 		A10000010000000000000030 /* AudioRecording.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000033 /* AudioRecording.swift */; };
 		A10000010000000000000031 /* AudioRecorderError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000034 /* AudioRecorderError.swift */; };
 		A10000010000000000000032 /* AVAudioEngineRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000035 /* AVAudioEngineRecorder.swift */; };
+		A10000010000000000000040 /* TranscriptionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000043 /* TranscriptionEngine.swift */; };
+		A10000010000000000000041 /* TranscriptionError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000044 /* TranscriptionError.swift */; };
+		A10000010000000000000042 /* ParakeetCLIEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000045 /* ParakeetCLIEngine.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +36,9 @@
 		A10000010000000000000033 /* AudioRecording.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRecording.swift; sourceTree = "<group>"; };
 		A10000010000000000000034 /* AudioRecorderError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRecorderError.swift; sourceTree = "<group>"; };
 		A10000010000000000000035 /* AVAudioEngineRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVAudioEngineRecorder.swift; sourceTree = "<group>"; };
+		A10000010000000000000043 /* TranscriptionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionEngine.swift; sourceTree = "<group>"; };
+		A10000010000000000000044 /* TranscriptionError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionError.swift; sourceTree = "<group>"; };
+		A10000010000000000000045 /* ParakeetCLIEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParakeetCLIEngine.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -68,6 +74,7 @@
 				A1000001000000000000001A /* App */,
 				A1000001000000000000001B /* Hotkey */,
 				A10000010000000000000036 /* Audio */,
+				A10000010000000000000046 /* Transcription */,
 				A1000001000000000000001C /* OverlayHUD */,
 			);
 			path = Sources;
@@ -100,6 +107,16 @@
 				A10000010000000000000035 /* AVAudioEngineRecorder.swift */,
 			);
 			path = Audio;
+			sourceTree = "<group>";
+		};
+		A10000010000000000000046 /* Transcription */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000043 /* TranscriptionEngine.swift */,
+				A10000010000000000000044 /* TranscriptionError.swift */,
+				A10000010000000000000045 /* ParakeetCLIEngine.swift */,
+			);
+			path = Transcription;
 			sourceTree = "<group>";
 		};
 		A1000001000000000000001C /* OverlayHUD */ = {
@@ -177,6 +194,9 @@
 				A10000010000000000000030 /* AudioRecording.swift in Sources */,
 				A10000010000000000000031 /* AudioRecorderError.swift in Sources */,
 				A10000010000000000000032 /* AVAudioEngineRecorder.swift in Sources */,
+				A10000010000000000000040 /* TranscriptionEngine.swift in Sources */,
+				A10000010000000000000041 /* TranscriptionError.swift in Sources */,
+				A10000010000000000000042 /* ParakeetCLIEngine.swift in Sources */,
 				A10000010000000000000006 /* HUDState.swift in Sources */,
 				A10000010000000000000007 /* HUDPanelController.swift in Sources */,
 				A10000010000000000000008 /* HUDContentView.swift in Sources */,

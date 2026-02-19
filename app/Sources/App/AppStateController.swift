@@ -6,16 +6,18 @@ import Foundation
 final class AppStateController: ObservableObject {
     @Published private(set) var hudState: HUDState = .idle
     @Published private(set) var lastRecordingURL: URL?
+    @Published private(set) var lastTranscript: String?
 
     private var stageTask: Task<Void, Never>?
     private var doneResetTask: Task<Void, Never>?
     private var errorTimeoutTask: Task<Void, Never>?
-    private var useFallbackPathForNextRun = true
     private let audioRecorder: AudioRecording
+    private let transcriptionEngine: TranscriptionEngine
     private var isAwaitingMicrophonePermission = false
 
-    init(audioRecorder: AudioRecording) {
+    init(audioRecorder: AudioRecording, transcriptionEngine: TranscriptionEngine) {
         self.audioRecorder = audioRecorder
+        self.transcriptionEngine = transcriptionEngine
 
         audioRecorder.onLevelUpdate = { [weak self] level in
             Task { @MainActor [weak self] in
@@ -83,7 +85,7 @@ final class AppStateController: ObservableObject {
         do {
             let recordingURL = try audioRecorder.stop()
             lastRecordingURL = recordingURL
-            runPlaceholderPipeline()
+            runPipeline(recordingURL: recordingURL)
         } catch let recorderError as AudioRecorderError {
             handleRecorderError(recorderError)
         } catch {
@@ -137,20 +139,44 @@ final class AppStateController: ObservableObject {
         }
     }
 
-    private func runPlaceholderPipeline() {
+    private func runPipeline(recordingURL: URL) {
         cancelPipelineTasks()
         transition(to: .transcribing)
-        let shouldVisitFallback = useFallbackPathForNextRun
-        useFallbackPathForNextRun.toggle()
-
         stageTask = Task { @MainActor [weak self] in
-            await self?.sleepThenTransition(to: .formatting, delay: 700_000_000)
-            if shouldVisitFallback {
-                await self?.sleepThenTransition(to: .deliveringFallback, delay: 500_000_000)
+            guard let self else { return }
+            do {
+                let transcript = try await transcriptionEngine.transcribe(audioURL: recordingURL)
+                guard !Task.isCancelled else { return }
+                self.lastTranscript = transcript
+            } catch let transcriptionError as TranscriptionError {
+                guard !Task.isCancelled else { return }
+                self.handleTranscriptionError(transcriptionError)
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.transitionToError(error.localizedDescription, kind: .transcriptionRuntimeFailure)
+                return
             }
-            await self?.sleepThenTransition(to: .delivering, delay: 700_000_000)
-            await self?.sleepThenTransition(to: .done, delay: 600_000_000)
-            self?.scheduleDoneReset()
+
+            await self.sleepThenTransition(to: .formatting, delay: 700_000_000)
+            await self.sleepThenTransition(to: .delivering, delay: 700_000_000)
+            await self.sleepThenTransition(to: .done, delay: 600_000_000)
+            self.scheduleDoneReset()
+        }
+    }
+
+    private func handleTranscriptionError(_ error: TranscriptionError) {
+        switch error {
+        case .cliMissing:
+            transitionToError(error.localizedDescription, kind: .transcriptionCLIMissing)
+        case .modelMissing:
+            transitionToError(error.localizedDescription, kind: .transcriptionModelMissing)
+        case .timeout:
+            transitionToError(error.localizedDescription, kind: .transcriptionTimeout)
+        case .malformedOutput:
+            transitionToError(error.localizedDescription, kind: .transcriptionMalformedOutput)
+        case .runtimeFailure:
+            transitionToError(error.localizedDescription, kind: .transcriptionRuntimeFailure)
         }
     }
 
