@@ -3,6 +3,7 @@ import SwiftUI
 struct HUDContentView: View {
     let state: HUDState
     let dismissError: () -> Void
+    let openSystemSettings: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -13,11 +14,24 @@ struct HUDContentView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
+            if case let .recording(level) = state {
+                WaveformMeterView(level: max(0, min(1, level)))
+            }
+
             if case .error = state {
-                Button("Dismiss") {
-                    dismissError()
+                HStack {
+                    if shouldShowSettingsAction {
+                        Button("Open System Settings") {
+                            openSystemSettings()
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    Button("Dismiss") {
+                        dismissError()
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
-                .buttonStyle(.borderedProminent)
             }
         }
         .padding(14)
@@ -29,5 +43,51 @@ struct HUDContentView: View {
                 .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1)
         }
         .padding(8)
+    }
+
+    private var shouldShowSettingsAction: Bool {
+        guard case let .error(context) = state else {
+            return false
+        }
+
+        return context.kind == .microphoneDenied
+    }
+}
+
+private struct WaveformMeterView: View {
+    let level: Float
+
+    private var meterColor: Color {
+        let clamped = max(0.0, min(1.0, Double(level)))
+        // Hue 0.33 ~= green, hue 0.0 ~= red.
+        return Color(hue: 0.33 - (0.33 * clamped), saturation: 0.9, brightness: 0.95)
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            TimelineView(.animation(minimumInterval: 0.08)) { context in
+                let phase = context.date.timeIntervalSinceReferenceDate
+                HStack(alignment: .center, spacing: 3) {
+                    ForEach(0..<18, id: \.self) { index in
+                        Capsule(style: .continuous)
+                            .fill(meterColor.gradient)
+                            .frame(width: 5, height: barHeight(index: index, phase: phase))
+                    }
+                }
+                .frame(height: 36, alignment: .center)
+            }
+
+            ProgressView(value: Double(level))
+                .tint(meterColor)
+                .progressViewStyle(.linear)
+        }
+    }
+
+    private func barHeight(index: Int, phase: TimeInterval) -> CGFloat {
+        let baseHeight: CGFloat = 5
+        let amplitude = max(0.1, CGFloat(level)) * 26
+        let wave = abs(sin((phase * 8.0) + (Double(index) * 0.45)))
+        let jitter = abs(cos((phase * 3.1) + (Double(index) * 0.9))) * 0.2
+        return baseHeight + (amplitude * CGFloat(wave + jitter))
     }
 }

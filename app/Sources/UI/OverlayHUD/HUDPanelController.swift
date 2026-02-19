@@ -23,8 +23,16 @@ final class HUDPanelController {
         panel.ignoresMouseEvents = false
     }
 
-    func update(state: HUDState, dismissError: @escaping () -> Void) {
-        let root = HUDContentView(state: state, dismissError: dismissError)
+    func update(
+        state: HUDState,
+        dismissError: @escaping () -> Void,
+        openSystemSettings: @escaping () -> Void
+    ) {
+        let root = HUDContentView(
+            state: state,
+            dismissError: dismissError,
+            openSystemSettings: openSystemSettings
+        )
         panel.contentView = NSHostingView(rootView: root)
 
         if state == .idle {

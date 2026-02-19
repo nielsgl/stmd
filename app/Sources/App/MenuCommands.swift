@@ -27,6 +27,13 @@ struct MenuCommandsView: View {
 
             Divider()
 
+            Button("Play Last Recording (Debug)") {
+                coordinator.playLastRecordingForDebug()
+            }
+            .disabled(!coordinator.canPlayLastRecording)
+
+            Divider()
+
             Button("Copy Last Markdown") {}
                 .disabled(true)
 
