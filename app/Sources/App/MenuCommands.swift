@@ -1,0 +1,45 @@
+import AppKit
+import SwiftUI
+
+struct MenuCommandsView: View {
+    @ObservedObject var coordinator: AppCoordinator
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text("State: \(coordinator.stateController.hudState.title)")
+            if let hotkeyError = coordinator.hotkeyError {
+                Text("Hotkey issue: \(hotkeyError)")
+            }
+
+            Divider()
+
+            Button("Toggle Recording (Option+Space)") {
+                coordinator.stateController.handleToggle()
+            }
+
+            Button("Simulate Error") {
+                coordinator.stateController.transitionToError("Simulated WI-001 error")
+            }
+
+            Button("Reset To Idle") {
+                coordinator.stateController.dismissError()
+            }
+
+            Divider()
+
+            Button("Copy Last Markdown") {}
+                .disabled(true)
+
+            Button("Copy Last Transcript") {}
+                .disabled(true)
+
+            Divider()
+
+            Button("Quit") {
+                NSApplication.shared.terminate(nil)
+            }
+            .keyboardShortcut("q")
+        }
+        .padding(8)
+    }
+}
