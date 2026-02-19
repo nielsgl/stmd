@@ -166,6 +166,7 @@ Guardrail targets for MVP readiness (M3 Pro baseline):
 - WI-001 App shell + hotkey + HUD
 - WI-002 Audio capture and metering
 - WI-003 Parakeet CLI transcription
+- WI-003 Status: `Done` (mirrors `docs/STATUS.md`)
 - WI-004 DSPy subprocess formatting
 - WI-005 Output delivery and permissions
 - WI-006 Polish, settings, and hardening

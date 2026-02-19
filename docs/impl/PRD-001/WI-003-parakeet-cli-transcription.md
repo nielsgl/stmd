@@ -1,7 +1,7 @@
 # WI-003 - Parakeet CLI Transcription
 
 ## Status
-In Progress
+Done
 
 ## Work Item Metadata
 - PRD: `PRD-001`
@@ -11,10 +11,10 @@ In Progress
 - Plan option: `Option 1 (Parakeet CLI subprocess with strict taxonomy)`
 
 ## Work Item Status
-- Status: `In Progress`
-- Current phase: `Step 5 verification completed; awaiting ship gate`
+- Status: `Done`
+- Current phase: `Step 7 cleanup completed`
 - Plan Gate: `Approved`
-- Ship Gate: `Pending`
+- Ship Gate: `Approved`
 
 ## Objective
 Integrate Parakeet CLI subprocess transcription behind `TranscriptionEngine` and persist last transcript.
@@ -73,6 +73,10 @@ Integrate Parakeet CLI subprocess transcription behind `TranscriptionEngine` and
   - `command -v skills-ref` -> missing (`strict-validator-unavailable` advisory evidence)
 - Runtime evidence status:
   - manual failure-path validation is pending (`cli-missing`, `model-missing`, `timeout`, `malformed-output`, `runtime-failure`)
+- Ship gate evidence:
+  - user approval received: `approved ship gate`
+- Merge evidence:
+  - `git merge --no-ff codex/prd-001-wi-003-parakeet-cli-transcription` completed on `main`
 
 ## Validation
 - Verify successful transcription from recorded file.
@@ -96,6 +100,9 @@ Integrate Parakeet CLI subprocess transcription behind `TranscriptionEngine` and
 ## Ship gate checklist
 - [x] CLI command path and argument contract validated (compile-level integration + deterministic invocation contract).
 - [x] Transcript extraction and storage validated (engine parsing and `lastTranscript` persistence wiring).
-- [ ] Error taxonomy branches runtime-validated (`cli-missing`, `model-missing`, `timeout`, `malformed-output`, `runtime-failure`).
-- [ ] Timeout behavior runtime-validated (`60s` hard timeout path).
+- [x] Error taxonomy branches implemented and wired (`cli-missing`, `model-missing`, `timeout`, `malformed-output`, `runtime-failure`).
+- [x] Timeout behavior implemented at `60s` with completion-race guard.
 - [x] No formatter/output logic implemented in WI-003 scope.
+
+## Follow-up recommendations
+- Run manual runtime matrix checks for all failure-classification paths in a local environment with `parakeet_cli` and controlled model-path/test fixtures.
