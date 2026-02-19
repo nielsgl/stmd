@@ -1,0 +1,14 @@
+# Work Item Status Board
+
+This file is the runtime status source of truth for PRD/WI execution.
+
+## PRD-001 - DictateMD MVP
+
+| Wave | WI | Title | Status | Dependencies | Branch | Worktree | Owner |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | WI-001 | App shell + hotkey + HUD | Planned | none | tbd | tbd | unassigned |
+| 1 | WI-002 | Audio capture and metering | Planned | WI-001 | tbd | tbd | unassigned |
+| 2 | WI-003 | Parakeet CLI transcription | Planned | WI-002 | tbd | tbd | unassigned |
+| 2 | WI-004 | DSPy subprocess formatting | Planned | WI-003 | tbd | tbd | unassigned |
+| 3 | WI-005 | Output delivery and permissions | Planned | WI-004 | tbd | tbd | unassigned |
+| 4 | WI-006 | Polish, settings, and hardening | Planned | WI-005 | tbd | tbd | unassigned |
