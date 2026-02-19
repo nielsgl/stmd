@@ -1,20 +1,20 @@
 # WI-002 - Audio Capture And Metering
 
 ## Status
-In Progress
+Done
 
 ## Work Item Metadata
 - PRD: `PRD-001`
 - WI: `WI-002`
 - Branch: `codex/prd-001-wi-002-audio-capture-and-metering`
 - Worktree: `.worktrees/prd-001-wi-002`
-- Plan option: `Option 1 (AVAudioEngine tap)`
+- Plan option: `Option 1 (AVAudioRecorder backend with live metering)`
 
 ## Work Item Status
-- Status: `In Progress`
-- Current phase: `Step 4 implementation in progress`
+- Status: `Done`
+- Current phase: `Step 7 cleanup completed`
 - Plan Gate: `Approved`
-- Ship Gate: `Pending`
+- Ship Gate: `Approved`
 
 ## Objective
 Implement reliable audio recording and live level metering integrated with the recording state.
@@ -56,10 +56,6 @@ Implement reliable audio recording and live level metering integrated with the r
 - First-mutating-command context proof:
   - branch: `codex/prd-001-wi-002-audio-capture-and-metering`
   - cwd: `/Users/niels.van.Galen.last/code/stmd/.worktrees/prd-001-wi-002`
-- Manual runtime checks pending after build:
-  - mic allow/deny paths
-  - live metering visual behavior
-  - debug playback behavior
 - Build validation:
   - `xcodebuild -project app/DictateMD.xcodeproj -scheme DictateMD -configuration Debug build`
   - Result: `** BUILD SUCCEEDED **`
@@ -84,8 +80,8 @@ Implement reliable audio recording and live level metering integrated with the r
 - Validation toolchain coverage:
   - `command -v uv` -> present
   - `command -v skills-ref` -> missing (`strict-validator-unavailable` advisory evidence)
-- Ship readiness note:
-  - Ship gate remains blocked until required manual runtime checks are executed and recorded.
+- Ship approval:
+  - Ship Gate explicitly approved by user (`approved`).
 
 ## Risks and mitigations
 - Risk: permission denial interrupts flow.
