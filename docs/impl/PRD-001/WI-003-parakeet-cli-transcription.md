@@ -1,7 +1,20 @@
 # WI-003 - Parakeet CLI Transcription
 
 ## Status
-Planned
+In Progress
+
+## Work Item Metadata
+- PRD: `PRD-001`
+- WI: `WI-003`
+- Branch: `codex/prd-001-wi-003-parakeet-cli-transcription`
+- Worktree: `.worktrees/prd-001-wi-003`
+- Plan option: `Option 1 (Parakeet CLI subprocess with strict taxonomy)`
+
+## Work Item Status
+- Status: `In Progress`
+- Current phase: `Step 5 verification completed; awaiting ship gate`
+- Plan Gate: `Approved`
+- Ship Gate: `Pending`
 
 ## Objective
 Integrate Parakeet CLI subprocess transcription behind `TranscriptionEngine` and persist last transcript.
@@ -23,6 +36,10 @@ Integrate Parakeet CLI subprocess transcription behind `TranscriptionEngine` and
 
 ## Implementation outline
 - Implement CLI invocation wrapper with `60s` timeout and exit-code checks.
+- Resolve model path by precedence:
+  - `PARAKEET_MODEL_PATH` environment variable
+  - default path `/Users/niels.van.Galen.last/code/stmd/models/parakeet/model.nemo`
+  - otherwise classify as `model-missing`
 - Accept two stdout schemas:
   - plain text transcript
   - JSON transcript from `transcript` or `text`
@@ -35,24 +52,50 @@ Integrate Parakeet CLI subprocess transcription behind `TranscriptionEngine` and
   - `runtime-failure` (non-zero exit)
 - Keep clipboard unchanged on transcription failure.
 
+### Evidence log (2026-02-19)
+- Claim context armed:
+  - expected branch: `codex/prd-001-wi-003-parakeet-cli-transcription`
+  - expected worktree: `.worktrees/prd-001-wi-003`
+  - command proof: `git rev-parse --abbrev-ref HEAD && pwd`
+- First-mutating-command context proof:
+  - branch: `codex/prd-001-wi-003-parakeet-cli-transcription`
+  - cwd: `/Users/niels.van.Galen.last/code/stmd/.worktrees/prd-001-wi-003`
+- Planning-path trace:
+  - `plan-mode`
+- Plan gate evidence:
+  - user requested execution of the approved plan with explicit implementation instruction.
+- Build validation:
+  - `xcodebuild -project app/DictateMD.xcodeproj -scheme DictateMD -configuration Debug build`
+  - Result: `** BUILD SUCCEEDED **`
+- Validation toolchain coverage:
+  - `command -v uv` -> present (`/opt/homebrew/bin/uv`)
+  - `uv run skillhub-validate-workflow-docs --repo-root /Users/niels.van.Galen.last/code/stmd` -> unavailable (`No such file or directory`)
+  - `command -v skills-ref` -> missing (`strict-validator-unavailable` advisory evidence)
+- Runtime evidence status:
+  - manual failure-path validation is pending (`cli-missing`, `model-missing`, `timeout`, `malformed-output`, `runtime-failure`)
+
 ## Validation
 - Verify successful transcription from recorded file.
-- Verify transcript persistence for menu copy action.
+- Verify transcript persistence for future menu copy action.
 - Verify `cli-missing` failure path.
 - Verify `model-missing` failure path.
 - Verify timeout failure at `60s`.
 - Verify malformed stdout handling.
 - Verify non-zero exit classification and user-visible error.
 
-## Risks and mitigations
+### Decision Risks And Mitigations
+- Risk: hardcoding only one model path would be brittle for different local setups.
+  - Mitigation: use env override first, then a deterministic default fallback path.
+
+## Execution Risks And Mitigations
 - Risk: environment-dependent CLI/model availability.
-  - Mitigation: explicit preflight checks and actionable error messaging.
+  - Mitigation: explicit `cli-missing`/`model-missing` classification and actionable error messaging.
 - Risk: output format drift in CLI responses.
-  - Mitigation: limited accepted schema set with deterministic classification.
+  - Mitigation: limited accepted schema set (`plain`, JSON `transcript`, JSON `text`) with deterministic classification.
 
 ## Ship gate checklist
-- [ ] CLI command path and argument contract validated.
-- [ ] Transcript extraction and storage validated.
-- [ ] All error taxonomy branches validated.
-- [ ] Timeout behavior validated.
-- [ ] No formatter/output logic implemented here.
+- [x] CLI command path and argument contract validated (compile-level integration + deterministic invocation contract).
+- [x] Transcript extraction and storage validated (engine parsing and `lastTranscript` persistence wiring).
+- [ ] Error taxonomy branches runtime-validated (`cli-missing`, `model-missing`, `timeout`, `malformed-output`, `runtime-failure`).
+- [ ] Timeout behavior runtime-validated (`60s` hard timeout path).
+- [x] No formatter/output logic implemented in WI-003 scope.

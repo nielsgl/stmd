@@ -28,13 +28,15 @@ final class AppCoordinator: ObservableObject {
     private let hotkeyManager: HotkeyManaging
     private let hudController: HUDPanelController
     private let audioRecorder: AudioRecording
+    private let transcriptionEngine: TranscriptionEngine
     private var audioPlayer: AVAudioPlayer?
     private var cancellables = Set<AnyCancellable>()
     private var didStart = false
 
     init() {
         audioRecorder = AVAudioEngineRecorder()
-        stateController = AppStateController(audioRecorder: audioRecorder)
+        transcriptionEngine = ParakeetCLIEngine()
+        stateController = AppStateController(audioRecorder: audioRecorder, transcriptionEngine: transcriptionEngine)
         hotkeyManager = CarbonHotkeyManager()
         hudController = HUDPanelController()
 

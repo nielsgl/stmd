@@ -63,4 +63,9 @@ struct HUDErrorContext: Equatable {
 enum HUDErrorKind: Equatable {
     case generic
     case microphoneDenied
+    case transcriptionCLIMissing
+    case transcriptionModelMissing
+    case transcriptionTimeout
+    case transcriptionMalformedOutput
+    case transcriptionRuntimeFailure
 }
