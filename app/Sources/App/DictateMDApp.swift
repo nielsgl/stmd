@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Combine
 import SwiftUI
 
@@ -20,16 +21,20 @@ struct DictateMDApp: App {
 
 @MainActor
 final class AppCoordinator: ObservableObject {
-    let stateController = AppStateController()
+    let stateController: AppStateController
 
     @Published var hotkeyError: String?
 
     private let hotkeyManager: HotkeyManaging
     private let hudController: HUDPanelController
+    private let audioRecorder: AudioRecording
+    private var audioPlayer: AVAudioPlayer?
     private var cancellables = Set<AnyCancellable>()
     private var didStart = false
 
     init() {
+        audioRecorder = AVAudioEngineRecorder()
+        stateController = AppStateController(audioRecorder: audioRecorder)
         hotkeyManager = CarbonHotkeyManager()
         hudController = HUDPanelController()
 
@@ -43,6 +48,8 @@ final class AppCoordinator: ObservableObject {
             .sink { [weak self] state in
                 self?.hudController.update(state: state) { [weak self] in
                     self?.stateController.dismissError()
+                } openSystemSettings: { [weak self] in
+                    self?.openMicrophoneSystemSettings()
                 }
             }
             .store(in: &cancellables)
@@ -63,5 +70,29 @@ final class AppCoordinator: ObservableObject {
             hotkeyError = message
             stateController.transitionToError(message)
         }
+    }
+
+    var canPlayLastRecording: Bool {
+        stateController.lastRecordingURL != nil
+    }
+
+    func playLastRecordingForDebug() {
+        guard let recordingURL = stateController.lastRecordingURL else { return }
+
+        do {
+            audioPlayer = try AVAudioPlayer(contentsOf: recordingURL)
+            audioPlayer?.prepareToPlay()
+            audioPlayer?.play()
+        } catch {
+            stateController.transitionToError("Failed to play last recording: \(error.localizedDescription)")
+        }
+    }
+
+    private func openMicrophoneSystemSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") else {
+            return
+        }
+
+        NSWorkspace.shared.open(url)
     }
 }

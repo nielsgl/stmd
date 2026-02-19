@@ -2,7 +2,7 @@ import Foundation
 
 enum HUDState: Equatable {
     case idle
-    case recording
+    case recording(level: Float)
     case transcribing
     case formatting
     case delivering
@@ -35,8 +35,8 @@ enum HUDState: Equatable {
         switch self {
         case .idle:
             return "Press Option+Space to start"
-        case .recording:
-            return "Press Option+Space to stop"
+        case let .recording(level):
+            return "Press Option+Space to stop (\(Int(level * 100))%)"
         case .transcribing:
             return "Placeholder state for WI-003"
         case .formatting:
@@ -54,7 +54,13 @@ enum HUDState: Equatable {
 }
 
 struct HUDErrorContext: Equatable {
+    let kind: HUDErrorKind
     let message: String
     let recoverable: Bool
     let timestamp: Date
+}
+
+enum HUDErrorKind: Equatable {
+    case generic
+    case microphoneDenied
 }

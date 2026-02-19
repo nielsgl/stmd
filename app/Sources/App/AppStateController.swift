@@ -1,30 +1,54 @@
+import AVFoundation
 import Combine
 import Foundation
 
 @MainActor
 final class AppStateController: ObservableObject {
     @Published private(set) var hudState: HUDState = .idle
+    @Published private(set) var lastRecordingURL: URL?
 
     private var stageTask: Task<Void, Never>?
     private var doneResetTask: Task<Void, Never>?
     private var errorTimeoutTask: Task<Void, Never>?
     private var useFallbackPathForNextRun = true
+    private let audioRecorder: AudioRecording
+    private var isAwaitingMicrophonePermission = false
+
+    init(audioRecorder: AudioRecording) {
+        self.audioRecorder = audioRecorder
+
+        audioRecorder.onLevelUpdate = { [weak self] level in
+            Task { @MainActor [weak self] in
+                guard let self, case .recording = self.hudState else { return }
+                self.transition(to: .recording(level: level))
+            }
+        }
+    }
 
     func handleToggle() {
         switch hudState {
         case .idle:
-            transition(to: .recording)
+            startRecording()
         case .recording:
-            runPlaceholderPipeline()
+            stopRecordingAndContinue()
         default:
             // Ignore toggle while pipeline is progressing in placeholder mode.
             break
         }
     }
 
-    func transitionToError(_ message: String) {
+    func transitionToError(_ message: String, kind: HUDErrorKind = .generic) {
         cancelAllTasks()
-        transition(to: .error(HUDErrorContext(message: message, recoverable: true, timestamp: Date())))
+        transition(
+            to: .error(
+                HUDErrorContext(
+                    kind: kind,
+                    message: message,
+                    recoverable: true,
+                    timestamp: Date()
+                )
+            )
+        )
         errorTimeoutTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             guard !Task.isCancelled else { return }
@@ -36,6 +60,81 @@ final class AppStateController: ObservableObject {
         errorTimeoutTask?.cancel()
         errorTimeoutTask = nil
         transition(to: .idle)
+    }
+
+    private func startRecording() {
+        guard !isAwaitingMicrophonePermission else {
+            return
+        }
+
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            startRecorderSession()
+        case .notDetermined:
+            requestMicrophonePermissionAndStart()
+        case .denied, .restricted:
+            transitionToError(AudioRecorderError.microphoneDenied.localizedDescription, kind: .microphoneDenied)
+        @unknown default:
+            transitionToError(AudioRecorderError.microphoneDenied.localizedDescription, kind: .microphoneDenied)
+        }
+    }
+
+    private func stopRecordingAndContinue() {
+        do {
+            let recordingURL = try audioRecorder.stop()
+            lastRecordingURL = recordingURL
+            runPlaceholderPipeline()
+        } catch let recorderError as AudioRecorderError {
+            handleRecorderError(recorderError)
+        } catch {
+            transitionToError(error.localizedDescription)
+        }
+    }
+
+    private func handleRecorderError(_ error: AudioRecorderError) {
+        switch error {
+        case .microphoneDenied, .microphonePermissionUndetermined:
+            transitionToError(error.localizedDescription, kind: .microphoneDenied)
+        default:
+            transitionToError(error.localizedDescription)
+        }
+    }
+
+    private func startRecorderSession() {
+        do {
+            try audioRecorder.start()
+            transition(to: .recording(level: 0))
+        } catch let recorderError as AudioRecorderError {
+            handleRecorderError(recorderError)
+        } catch {
+            transitionToError(error.localizedDescription)
+        }
+    }
+
+    private func requestMicrophonePermissionAndStart() {
+        isAwaitingMicrophonePermission = true
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.isAwaitingMicrophonePermission = false }
+
+            let granted = await withCheckedContinuation { continuation in
+                AVCaptureDevice.requestAccess(for: .audio) { allowed in
+                    continuation.resume(returning: allowed)
+                }
+            }
+
+            guard !Task.isCancelled else { return }
+
+            if granted {
+                self.startRecorderSession()
+            } else {
+                self.transitionToError(
+                    AudioRecorderError.microphoneDenied.localizedDescription,
+                    kind: .microphoneDenied
+                )
+            }
+        }
     }
 
     private func runPlaceholderPipeline() {
