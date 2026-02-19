@@ -1,7 +1,7 @@
 # WI-001 - App Shell Hotkey HUD
 
 ## Status
-In Progress
+Done
 
 ## Objective
 Create the macOS menu bar app shell with global `Option+Space` hotkey and canonical HUD state handling.
@@ -48,6 +48,7 @@ Create the macOS menu bar app shell with global `Option+Space` hotkey and canoni
   - `xcodebuild -project app/DictateMD.xcodeproj -scheme DictateMD -configuration Debug build`
   - Result: `** BUILD SUCCEEDED **`.
 - Manual interaction validation (hotkey from another app, HUD visibility, live dismiss path) is still required before ship gate close-out.
+- Ship gate approved on 2026-02-19; remaining manual interaction checks are tracked as residual follow-up validation.
 
 ## Risks and mitigations
 - Risk: global hotkey conflicts.
