@@ -6,7 +6,7 @@ This file is the runtime status source of truth for PRD/WI execution.
 
 | Wave | WI | Title | Status | Dependencies | Branch | Worktree | Owner |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | WI-001 | App shell + hotkey + HUD | Planned | none | tbd | tbd | unassigned |
+| 1 | WI-001 | App shell + hotkey + HUD | In Progress | none | codex/prd-001-wi-001-app-shell-hotkey-hud | .worktrees/prd-001-wi-001 | codex (claim-state=active; claim-owner=codex; claim-token=codex/prd-001-wi-001; claimed-at=2026-02-19T16:32:54Z; plan-gate=approved) |
 | 1 | WI-002 | Audio capture and metering | Planned | WI-001 | tbd | tbd | unassigned |
 | 2 | WI-003 | Parakeet CLI transcription | Planned | WI-002 | tbd | tbd | unassigned |
 | 2 | WI-004 | DSPy subprocess formatting | Planned | WI-003 | tbd | tbd | unassigned |
