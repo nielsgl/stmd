@@ -34,6 +34,7 @@ Implement output delivery semantics: always set clipboard and auto-paste when Ac
 - Verify copy menu actions return expected values.
 - Verify output behavior is invariant across STT engine choice (`whisperkit` and `sherpaOnnxParakeet`).
 - Verify transcription engine-specific failures still preserve clipboard safety rules (no stale overwrite on transcription failure).
+- Verify WI-007 transcription regressions remain green via `scripts/wi007-smoke.sh` before ship gate.
 
 ## Risks and mitigations
 - Risk: paste events fail in some focused apps.
@@ -46,3 +47,4 @@ Implement output delivery semantics: always set clipboard and auto-paste when Ac
 - [ ] Accessibility-granted path validated (clipboard + paste attempt).
 - [ ] Accessibility-denied fallback path validated (clipboard-only + toast).
 - [ ] Copy menu actions validated.
+- [ ] WI-007 smoke harness regression checks passed.

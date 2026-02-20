@@ -13,3 +13,4 @@ This file is the runtime status source of truth for PRD/WI execution.
 | 4 | WI-004 | DSPy subprocess formatting | Planned | WI-007 | tbd | tbd | unassigned |
 | 5 | WI-005 | Output delivery and permissions | Planned | WI-004 | tbd | tbd | unassigned |
 | 6 | WI-006 | Polish, settings, and hardening | Planned | WI-005 | tbd | tbd | unassigned |
+| 7 | WI-008 | Settings UI and runtime config management | Planned | WI-006 | tbd | tbd | unassigned |

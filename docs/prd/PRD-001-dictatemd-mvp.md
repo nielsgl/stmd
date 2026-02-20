@@ -188,6 +188,7 @@ Guardrail targets for MVP readiness (M3 Pro baseline):
 - WI-004 DSPy subprocess formatting
 - WI-005 Output delivery and permissions
 - WI-006 Polish, settings, and hardening
+- WI-008 Settings UI and runtime config management
 
 ## Post-MVP Upgrade Paths
 - Replace subprocess STT engines with embedded runtime(s) where justified.

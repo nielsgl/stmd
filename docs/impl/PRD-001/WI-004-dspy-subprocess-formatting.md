@@ -42,6 +42,7 @@ Implement `FormatterEngine` using a Python DSPy subprocess with JSONL stdin/stdo
 - Verify timeout/process-failure fallback behavior.
 - Verify fallback markdown is delivered to next stage when formatting fails.
 - Verify formatting parity for transcripts produced by both `WhisperKitEngine` and `SherpaOnnxEngine`.
+- Verify WI-007 transcription regressions remain green via `scripts/wi007-smoke.sh` before ship gate.
 
 ## Risks and mitigations
 - Risk: Python environment or package mismatch.
@@ -55,3 +56,4 @@ Implement `FormatterEngine` using a Python DSPy subprocess with JSONL stdin/stdo
 - [ ] Required output fields validated.
 - [ ] Timeout/failure fallback verified.
 - [ ] Transcript debug value preserved.
+- [ ] WI-007 smoke harness regression checks passed.

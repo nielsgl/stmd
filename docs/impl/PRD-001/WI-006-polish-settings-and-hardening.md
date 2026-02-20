@@ -49,6 +49,10 @@ Add MVP polish controls and harden end-to-end behavior for reliable daily use.
 - Verify no regressions in copy actions and state transitions.
 - Verify STT engine selection persists and applies correctly across app restarts.
 - Verify invalid STT engine config fails with actionable diagnostics (no silent engine switching).
+- Verify WI-007 HUD feedback states remain coherent:
+  - `Preparing Model` shown for model-id WhisperKit runs,
+  - `Transcribing` shown for local model-path runs.
+- Verify WI-007 transcription regressions remain green via `scripts/wi007-smoke.sh`.
 
 ## Risks and mitigations
 - Risk: `.env` handling leaks secrets in logs or diagnostics.
@@ -65,6 +69,7 @@ Add MVP polish controls and harden end-to-end behavior for reliable daily use.
 - [ ] HUD polish does not regress state clarity.
 - [ ] Full MVP regression checklist passed.
 - [ ] Post-MVP items remain out of scope.
+- [ ] WI-007 HUD state and smoke-harness regressions passed.
 
 ## Post-MVP follow-up
 - Migrate API key storage from `.env` to macOS Keychain.
