@@ -7,6 +7,7 @@ struct MenuCommandsView: View {
     var body: some View {
         VStack(alignment: .leading) {
             Text("State: \(coordinator.stateController.hudState.title)")
+            Text("Engine: \(coordinator.activeTranscriptionEngineName)")
             if let hotkeyError = coordinator.hotkeyError {
                 Text("Hotkey issue: \(hotkeyError)")
             }

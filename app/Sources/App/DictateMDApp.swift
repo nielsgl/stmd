@@ -84,6 +84,10 @@ final class AppCoordinator: ObservableObject {
         stateController.lastRecordingURL != nil
     }
 
+    var activeTranscriptionEngineName: String {
+        String(describing: type(of: transcriptionEngine))
+    }
+
     func playLastRecordingForDebug() {
         guard let recordingURL = stateController.lastRecordingURL else { return }
 
