@@ -32,6 +32,8 @@ Implement output delivery semantics: always set clipboard and auto-paste when Ac
 - Verify missing Accessibility results in clipboard-only path and user feedback.
 - Verify Accessibility granted path attempts paste after clipboard write.
 - Verify copy menu actions return expected values.
+- Verify output behavior is invariant across STT engine choice (`whisperkit` and `sherpaOnnxParakeet`).
+- Verify transcription engine-specific failures still preserve clipboard safety rules (no stale overwrite on transcription failure).
 
 ## Risks and mitigations
 - Risk: paste events fail in some focused apps.

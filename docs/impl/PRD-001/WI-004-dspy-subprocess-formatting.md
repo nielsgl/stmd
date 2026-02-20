@@ -20,7 +20,7 @@ Implement `FormatterEngine` using a Python DSPy subprocess with JSONL stdin/stdo
 - Final output delivery behavior.
 
 ## Dependencies
-- WI-003
+- WI-007
 
 ## Implementation outline
 - Spawn one formatter subprocess per formatting request.
@@ -29,6 +29,7 @@ Implement `FormatterEngine` using a Python DSPy subprocess with JSONL stdin/stdo
 - Integrate formatting state transition in HUD.
 - Add deterministic fallback formatting when subprocess/errors occur.
 - Keep failure path deterministic: malformed/missing fields/timeouts route to fallback markdown.
+- Keep transcript input engine-agnostic; WI-004 must not depend on STT vendor-specific payload shapes.
 
 ## Deferred alternatives (post-MVP)
 - Warm persistent formatter process to reduce startup latency.
@@ -40,6 +41,7 @@ Implement `FormatterEngine` using a Python DSPy subprocess with JSONL stdin/stdo
 - Verify missing required fields handling.
 - Verify timeout/process-failure fallback behavior.
 - Verify fallback markdown is delivered to next stage when formatting fails.
+- Verify formatting parity for transcripts produced by both `WhisperKitEngine` and `SherpaOnnxEngine`.
 
 ## Risks and mitigations
 - Risk: Python environment or package mismatch.

@@ -106,3 +106,8 @@ Integrate Parakeet CLI subprocess transcription behind `TranscriptionEngine` and
 
 ## Follow-up recommendations
 - Run manual runtime matrix checks for all failure-classification paths in a local environment with `parakeet_cli` and controlled model-path/test fixtures.
+
+## Historical note
+- WI-003 remains closed as shipped historical work and is not reopened.
+- Runtime-default transcription strategy is superseded by `WI-007` (WhisperKit default with sherpa-onnx Parakeet as secondary).
+- Migration/adapter/factory changes are tracked in `WI-007` to preserve WI-003 audit history.

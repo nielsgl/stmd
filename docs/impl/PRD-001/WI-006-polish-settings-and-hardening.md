@@ -11,6 +11,7 @@ Add MVP polish controls and harden end-to-end behavior for reliable daily use.
 - HUD visual improvements and UX polish.
 - End-to-end reliability hardening across all previous WIs.
 - `.env`-based formatter configuration and secret handling policy for MVP.
+- STT engine settings and hardening (`STT_ENGINE_DEFAULT`, engine CLI paths, model paths).
 
 ## Out of scope
 - Feature expansions beyond MVP (VAD, history DB, embedded runtime).
@@ -26,6 +27,12 @@ Add MVP polish controls and harden end-to-end behavior for reliable daily use.
   - `DSPY_API_KEY`
   - `DSPY_API_BASE`
   - `DSPY_MODEL`
+- Define and document `.env` config contract for STT selection:
+  - `STT_ENGINE_DEFAULT`
+  - `WHISPERKIT_CLI_PATH`
+  - `WHISPERKIT_MODEL`
+  - `SHERPA_ONNX_CLI_PATH`
+  - `SHERPA_ONNX_MODEL_PATH`
 - Apply config precedence:
   - explicit runtime args > `.env` > defaults.
 - Enforce no-secret-logging policy with redaction for sensitive values.
@@ -40,6 +47,8 @@ Add MVP polish controls and harden end-to-end behavior for reliable daily use.
 - Verify no API key values appear in logs.
 - Verify full end-to-end flow including permission fallback paths.
 - Verify no regressions in copy actions and state transitions.
+- Verify STT engine selection persists and applies correctly across app restarts.
+- Verify invalid STT engine config fails with actionable diagnostics (no silent engine switching).
 
 ## Risks and mitigations
 - Risk: `.env` handling leaks secrets in logs or diagnostics.
@@ -59,3 +68,4 @@ Add MVP polish controls and harden end-to-end behavior for reliable daily use.
 
 ## Post-MVP follow-up
 - Migrate API key storage from `.env` to macOS Keychain.
+- Evaluate embedded STT runtime integration for WhisperKit and/or sherpa-onnx after subprocess baseline is stable.
