@@ -7,6 +7,7 @@ final class AppStateController: ObservableObject {
     @Published private(set) var hudState: HUDState = .idle
     @Published private(set) var lastRecordingURL: URL?
     @Published private(set) var lastTranscript: String?
+    @Published private(set) var lastMarkdown: String?
 
     private var stageTask: Task<Void, Never>?
     private var doneResetTask: Task<Void, Never>?
@@ -14,11 +15,13 @@ final class AppStateController: ObservableObject {
     private var transcribingStateTask: Task<Void, Never>?
     private let audioRecorder: AudioRecording
     private let transcriptionEngine: TranscriptionEngine
+    private let formatterEngine: FormatterEngine
     private var isAwaitingMicrophonePermission = false
 
-    init(audioRecorder: AudioRecording, transcriptionEngine: TranscriptionEngine) {
+    init(audioRecorder: AudioRecording, transcriptionEngine: TranscriptionEngine, formatterEngine: FormatterEngine) {
         self.audioRecorder = audioRecorder
         self.transcriptionEngine = transcriptionEngine
+        self.formatterEngine = formatterEngine
 
         audioRecorder.onLevelUpdate = { [weak self] level in
             Task { @MainActor [weak self] in
@@ -158,8 +161,10 @@ final class AppStateController: ObservableObject {
 
         stageTask = Task { @MainActor [weak self] in
             guard let self else { return }
+            let transcript: String
+
             do {
-                let transcript = try await transcriptionEngine.transcribe(audioURL: recordingURL)
+                transcript = try await transcriptionEngine.transcribe(audioURL: recordingURL)
                 guard !Task.isCancelled else { return }
                 self.lastTranscript = transcript
             } catch let transcriptionError as TranscriptionError {
@@ -172,11 +177,34 @@ final class AppStateController: ObservableObject {
                 return
             }
 
-            await self.sleepThenTransition(to: .formatting, delay: 700_000_000)
-            await self.sleepThenTransition(to: .delivering, delay: 700_000_000)
+            self.transition(to: .formatting)
+
+            do {
+                let formatterOutput = try await self.formatterEngine.format(transcript: transcript)
+                guard !Task.isCancelled else { return }
+                self.lastMarkdown = formatterOutput.markdown
+                self.lastTranscript = formatterOutput.debugTranscript
+                self.transition(to: .delivering)
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.transition(to: .deliveringFallback)
+                self.lastMarkdown = self.fallbackMarkdown(from: transcript)
+                await self.sleepThenTransition(to: .delivering, delay: 450_000_000)
+            }
+
             await self.sleepThenTransition(to: .done, delay: 600_000_000)
             self.scheduleDoneReset()
         }
+    }
+
+    private func fallbackMarkdown(from transcript: String) -> String {
+        let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        let content = normalized.isEmpty ? transcript : normalized
+        return """
+        ```text
+        \(content)
+        ```
+        """
     }
 
     private func handleTranscriptionError(_ error: TranscriptionError) {

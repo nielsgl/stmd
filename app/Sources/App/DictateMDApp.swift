@@ -29,6 +29,7 @@ final class AppCoordinator: ObservableObject {
     private let hudController: HUDPanelController
     private let audioRecorder: AudioRecording
     private let transcriptionEngine: TranscriptionEngine
+    private let formatterEngine: FormatterEngine
     private var audioPlayer: AVAudioPlayer?
     private var cancellables = Set<AnyCancellable>()
     private var didStart = false
@@ -42,7 +43,12 @@ final class AppCoordinator: ObservableObject {
             let message = details.isEmpty ? "Engine factory resolution failed." : details
             transcriptionEngine = FailingTranscriptionEngine(details: message)
         }
-        stateController = AppStateController(audioRecorder: audioRecorder, transcriptionEngine: transcriptionEngine)
+        formatterEngine = DSPySubprocessFormatter()
+        stateController = AppStateController(
+            audioRecorder: audioRecorder,
+            transcriptionEngine: transcriptionEngine,
+            formatterEngine: formatterEngine
+        )
         hotkeyManager = CarbonHotkeyManager()
         hudController = HUDPanelController()
 
