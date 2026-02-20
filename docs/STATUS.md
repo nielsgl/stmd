@@ -10,7 +10,7 @@ This file is the runtime status source of truth for PRD/WI execution.
 | 1 | WI-002 | Audio capture and metering | Done | WI-001 | codex/prd-001-wi-002-audio-capture-and-metering | .worktrees/prd-001-wi-002 | codex (claim-state=closed; claim-owner=codex; claim-token=codex/prd-001-wi-002; claimed-at=2026-02-19T16:58:09Z; plan-gate=approved; ship-gate=approved; merged-at=2026-02-19T22:31:10Z) |
 | 2 | WI-003 | Parakeet CLI transcription | Done | WI-002 | codex/prd-001-wi-003-parakeet-cli-transcription | .worktrees/prd-001-wi-003 | codex (claim-state=closed; claim-owner=codex; claim-token=codex/prd-001-wi-003; claimed-at=2026-02-19T22:39:34Z; plan-gate=approved; ship-gate=approved; merged-at=2026-02-19T23:03:48Z) |
 | 3 | WI-007 | Transcription engine pluggability (WhisperKit + sherpa-onnx) | Done | WI-003 | codex/prd-001-wi-007-transcription-engine-pluggability | .worktrees/prd-001-wi-007 | codex (claim-state=closed; claim-owner=codex; claim-token=codex/prd-001-wi-007; claimed-at=2026-02-20T10:29:49Z; plan-gate=approved; ship-gate=approved; merged-at=2026-02-20T10:34:53Z) |
-| 4 | WI-004 | DSPy subprocess formatting | Planned | WI-007 | tbd | tbd | unassigned |
+| 4 | WI-004 | DSPy subprocess formatting | In Progress | WI-007 | codex/prd-001-wi-004-dspy-subprocess-formatting | .worktrees/prd-001-wi-004 | codex (claim-state=active; claim-owner=codex; claim-token=codex/prd-001-wi-004; claimed-at=2026-02-20T12:03:12Z; plan-gate=approved; ship-gate=pending) |
 | 5 | WI-005 | Output delivery and permissions | Planned | WI-004 | tbd | tbd | unassigned |
 | 6 | WI-006 | Polish, settings, and hardening | Planned | WI-005 | tbd | tbd | unassigned |
 | 7 | WI-008 | Settings UI and runtime config management | Planned | WI-006 | tbd | tbd | unassigned |
