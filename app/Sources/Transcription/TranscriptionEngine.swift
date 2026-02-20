@@ -4,6 +4,10 @@ protocol TranscriptionEngine {
     func transcribe(audioURL: URL) async throws -> String
 }
 
+protocol TranscriptionEngineStatusHinting {
+    var shouldShowModelPreparationState: Bool { get }
+}
+
 enum TranscriptionEngineType: String {
     case whisperkit
     case sherpaOnnxParakeet

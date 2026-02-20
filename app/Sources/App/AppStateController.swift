@@ -11,6 +11,7 @@ final class AppStateController: ObservableObject {
     private var stageTask: Task<Void, Never>?
     private var doneResetTask: Task<Void, Never>?
     private var errorTimeoutTask: Task<Void, Never>?
+    private var transcribingStateTask: Task<Void, Never>?
     private let audioRecorder: AudioRecording
     private let transcriptionEngine: TranscriptionEngine
     private var isAwaitingMicrophonePermission = false
@@ -52,7 +53,7 @@ final class AppStateController: ObservableObject {
             )
         )
         errorTimeoutTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
             guard !Task.isCancelled else { return }
             self?.dismissError()
         }
@@ -141,7 +142,20 @@ final class AppStateController: ObservableObject {
 
     private func runPipeline(recordingURL: URL) {
         cancelPipelineTasks()
-        transition(to: .transcribing)
+        let shouldShowModelPreparationState = (transcriptionEngine as? TranscriptionEngineStatusHinting)?
+            .shouldShowModelPreparationState ?? false
+
+        transition(to: shouldShowModelPreparationState ? .preparingModel : .transcribing)
+
+        if shouldShowModelPreparationState {
+            transcribingStateTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled else { return }
+                guard let self, self.hudState == .preparingModel else { return }
+                self.transition(to: .transcribing)
+            }
+        }
+
         stageTask = Task { @MainActor [weak self] in
             guard let self else { return }
             do {
@@ -202,6 +216,8 @@ final class AppStateController: ObservableObject {
     private func cancelPipelineTasks() {
         stageTask?.cancel()
         stageTask = nil
+        transcribingStateTask?.cancel()
+        transcribingStateTask = nil
         doneResetTask?.cancel()
         doneResetTask = nil
     }

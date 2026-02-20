@@ -135,6 +135,20 @@ struct TranscriptionCLIShared {
                 return candidate
             }
         }
+
+        for component in fallbackSearchPaths {
+            let candidate = component + "/" + value
+            if fileManager.isExecutableFile(atPath: candidate) {
+                return candidate
+            }
+        }
         return nil
     }
+
+    private static let fallbackSearchPaths: [String] = [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/usr/bin",
+        "/bin",
+    ]
 }
