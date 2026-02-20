@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct HUDContentView: View {
     let state: HUDState
@@ -10,9 +11,27 @@ struct HUDContentView: View {
             Text(state.title)
                 .font(.headline)
                 .foregroundStyle(.primary)
-            Text(state.subtitle)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+
+            if let errorMessage {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Details")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.primary.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            } else {
+                Text(state.subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
 
             if case let .recording(level) = state {
                 WaveformMeterView(level: max(0, min(1, level)))
@@ -31,11 +50,16 @@ struct HUDContentView: View {
                         dismissError()
                     }
                     .buttonStyle(.borderedProminent)
+
+                    Button("Copy Details") {
+                        copyErrorDetails()
+                    }
+                    .buttonStyle(.bordered)
                 }
             }
         }
         .padding(14)
-        .frame(width: 320, alignment: .leading)
+        .frame(width: 420, alignment: .leading)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
@@ -51,6 +75,23 @@ struct HUDContentView: View {
         }
 
         return context.kind == .microphoneDenied
+    }
+
+    private var errorMessage: String? {
+        guard case let .error(context) = state else {
+            return nil
+        }
+        return context.message
+    }
+
+    private func copyErrorDetails() {
+        guard case let .error(context) = state else {
+            return
+        }
+
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(context.message, forType: .string)
     }
 }
 

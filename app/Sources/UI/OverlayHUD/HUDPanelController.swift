@@ -7,7 +7,7 @@ final class HUDPanelController {
 
     init() {
         panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 360, height: 160),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 260),
             styleMask: [.nonactivatingPanel, .borderless],
             backing: .buffered,
             defer: false
@@ -49,7 +49,7 @@ final class HUDPanelController {
         let frame = panel.frame
         let visible = screen.visibleFrame
         let x = visible.midX - frame.width / 2
-        let y = visible.minY + 40
+        let y = visible.minY + 72
         panel.setFrameOrigin(NSPoint(x: x, y: y))
     }
 }
