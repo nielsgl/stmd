@@ -30,6 +30,7 @@ final class AppCoordinator: ObservableObject {
     private let audioRecorder: AudioRecording
     private let transcriptionEngine: TranscriptionEngine
     private let formatterEngine: FormatterEngine
+    private let outputSink: OutputSink
     private var audioPlayer: AVAudioPlayer?
     private var cancellables = Set<AnyCancellable>()
     private var didStart = false
@@ -44,10 +45,12 @@ final class AppCoordinator: ObservableObject {
             transcriptionEngine = FailingTranscriptionEngine(details: message)
         }
         formatterEngine = DSPySubprocessFormatter()
+        outputSink = SystemOutputSink()
         stateController = AppStateController(
             audioRecorder: audioRecorder,
             transcriptionEngine: transcriptionEngine,
-            formatterEngine: formatterEngine
+            formatterEngine: formatterEngine,
+            outputSink: outputSink
         )
         hotkeyManager = CarbonHotkeyManager()
         hudController = HUDPanelController()
@@ -63,7 +66,7 @@ final class AppCoordinator: ObservableObject {
                 self?.hudController.update(state: state) { [weak self] in
                     self?.stateController.dismissError()
                 } openSystemSettings: { [weak self] in
-                    self?.openMicrophoneSystemSettings()
+                    self?.openPrivacySystemSettingsForCurrentError()
                 }
             }
             .store(in: &cancellables)
@@ -94,6 +97,20 @@ final class AppCoordinator: ObservableObject {
         String(describing: type(of: transcriptionEngine))
     }
 
+    var canCopyLastMarkdown: Bool {
+        guard let markdown = stateController.lastMarkdown?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            return false
+        }
+        return !markdown.isEmpty
+    }
+
+    var canCopyLastTranscript: Bool {
+        guard let transcript = stateController.lastTranscript?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            return false
+        }
+        return !transcript.isEmpty
+    }
+
     func playLastRecordingForDebug() {
         guard let recordingURL = stateController.lastRecordingURL else { return }
 
@@ -106,8 +123,39 @@ final class AppCoordinator: ObservableObject {
         }
     }
 
-    private func openMicrophoneSystemSettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") else {
+    func copyLastMarkdown() {
+        guard let markdown = stateController.lastMarkdown else { return }
+        copyToClipboard(value: markdown, label: "markdown")
+    }
+
+    func copyLastTranscript() {
+        guard let transcript = stateController.lastTranscript else { return }
+        copyToClipboard(value: transcript, label: "transcript")
+    }
+
+    private func copyToClipboard(value: String, label: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        guard pasteboard.setString(value, forType: .string) else {
+            stateController.transitionToError("Failed to copy last \(label) to clipboard.")
+            return
+        }
+    }
+
+    private func openPrivacySystemSettingsForCurrentError() {
+        guard case let .error(context) = stateController.hudState else { return }
+
+        let urlString: String
+        switch context.kind {
+        case .microphoneDenied:
+            urlString = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+        case .accessibilityDenied:
+            urlString = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        default:
+            return
+        }
+
+        guard let url = URL(string: urlString) else {
             return
         }
 

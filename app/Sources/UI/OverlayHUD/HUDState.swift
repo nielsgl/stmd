@@ -8,7 +8,7 @@ enum HUDState: Equatable {
     case formatting
     case delivering
     case deliveringFallback
-    case done
+    case done(info: String? = nil)
     case error(HUDErrorContext)
 
     var title: String {
@@ -48,11 +48,11 @@ enum HUDState: Equatable {
         case .formatting:
             return "Running DSPy formatter subprocess"
         case .delivering:
-            return "Placeholder state for WI-005"
+            return "Writing markdown to clipboard and auto-pasting if permitted"
         case .deliveringFallback:
             return "Preparing transcript fallback"
-        case .done:
-            return "Workflow complete"
+        case let .done(info):
+            return info ?? "Workflow complete"
         case let .error(context):
             return context.message
         }
@@ -69,6 +69,7 @@ struct HUDErrorContext: Equatable {
 enum HUDErrorKind: Equatable {
     case generic
     case microphoneDenied
+    case accessibilityDenied
     case transcriptionCLIMissing
     case transcriptionModelMissing
     case transcriptionTimeout
@@ -81,6 +82,8 @@ enum HUDErrorKind: Equatable {
             return "generic"
         case .microphoneDenied:
             return "microphone-denied"
+        case .accessibilityDenied:
+            return "accessibility-denied"
         case .transcriptionCLIMissing:
             return "cli-missing"
         case .transcriptionModelMissing:

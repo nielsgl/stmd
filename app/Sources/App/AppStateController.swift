@@ -16,12 +16,19 @@ final class AppStateController: ObservableObject {
     private let audioRecorder: AudioRecording
     private let transcriptionEngine: TranscriptionEngine
     private let formatterEngine: FormatterEngine
+    private let outputSink: OutputSink
     private var isAwaitingMicrophonePermission = false
 
-    init(audioRecorder: AudioRecording, transcriptionEngine: TranscriptionEngine, formatterEngine: FormatterEngine) {
+    init(
+        audioRecorder: AudioRecording,
+        transcriptionEngine: TranscriptionEngine,
+        formatterEngine: FormatterEngine,
+        outputSink: OutputSink
+    ) {
         self.audioRecorder = audioRecorder
         self.transcriptionEngine = transcriptionEngine
         self.formatterEngine = formatterEngine
+        self.outputSink = outputSink
 
         audioRecorder.onLevelUpdate = { [weak self] level in
             Task { @MainActor [weak self] in
@@ -162,6 +169,7 @@ final class AppStateController: ObservableObject {
         stageTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let transcript: String
+            let markdownToDeliver: String
 
             do {
                 transcript = try await transcriptionEngine.transcribe(audioURL: recordingURL)
@@ -182,17 +190,37 @@ final class AppStateController: ObservableObject {
             do {
                 let formatterOutput = try await self.formatterEngine.format(transcript: transcript)
                 guard !Task.isCancelled else { return }
-                self.lastMarkdown = formatterOutput.markdown
+                markdownToDeliver = formatterOutput.markdown
+                self.lastMarkdown = markdownToDeliver
                 self.lastTranscript = formatterOutput.debugTranscript
                 self.transition(to: .delivering)
             } catch {
                 guard !Task.isCancelled else { return }
                 self.transition(to: .deliveringFallback)
-                self.lastMarkdown = self.fallbackMarkdown(from: transcript)
+                markdownToDeliver = self.fallbackMarkdown(from: transcript)
+                self.lastMarkdown = markdownToDeliver
                 await self.sleepThenTransition(to: .delivering, delay: 450_000_000)
             }
 
-            await self.sleepThenTransition(to: .done, delay: 600_000_000)
+            let deliveryResult = await self.outputSink.deliver(markdown: markdownToDeliver)
+            guard !Task.isCancelled else { return }
+
+            if !deliveryResult.clipboardWritten {
+                self.transitionToError(deliveryResult.errorMessage ?? "Failed to deliver markdown to clipboard.")
+                return
+            }
+
+            let doneInfo: String?
+            if !deliveryResult.accessibilityTrusted {
+                doneInfo = "Clipboard ready. Auto-paste requires Accessibility permission."
+            } else if deliveryResult.pasteAttempted && !deliveryResult.pasteSucceeded {
+                doneInfo = "Clipboard ready. Auto-paste attempt was not completed in the target app."
+            } else {
+                doneInfo = nil
+            }
+
+            await self.sleepThenTransition(to: .done(info: doneInfo), delay: 600_000_000)
+
             self.scheduleDoneReset()
         }
     }
