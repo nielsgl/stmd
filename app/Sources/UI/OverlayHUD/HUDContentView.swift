@@ -74,7 +74,7 @@ struct HUDContentView: View {
             return false
         }
 
-        return context.kind == .microphoneDenied
+        return context.kind == .microphoneDenied || context.kind == .accessibilityDenied
     }
 
     private var errorMessage: String? {

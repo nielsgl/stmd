@@ -28,6 +28,7 @@
 		A10000010000000000000050 /* FormatterEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000053 /* FormatterEngine.swift */; };
 		A10000010000000000000051 /* FormatterError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000054 /* FormatterError.swift */; };
 		A10000010000000000000052 /* DSPySubprocessFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000055 /* DSPySubprocessFormatter.swift */; };
+		A10000010000000000000060 /* OutputSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000061 /* OutputSink.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -53,6 +54,7 @@
 		A10000010000000000000053 /* FormatterEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatterEngine.swift; sourceTree = "<group>"; };
 		A10000010000000000000054 /* FormatterError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatterError.swift; sourceTree = "<group>"; };
 		A10000010000000000000055 /* DSPySubprocessFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSPySubprocessFormatter.swift; sourceTree = "<group>"; };
+		A10000010000000000000061 /* OutputSink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputSink.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -90,6 +92,7 @@
 				A10000010000000000000036 /* Audio */,
 				A10000010000000000000046 /* Transcription */,
 				A10000010000000000000056 /* Formatting */,
+				A10000010000000000000062 /* Output */,
 				A1000001000000000000001C /* OverlayHUD */,
 			);
 			path = Sources;
@@ -156,6 +159,14 @@
 				A10000010000000000000055 /* DSPySubprocessFormatter.swift */,
 			);
 			path = Formatting;
+			sourceTree = "<group>";
+		};
+		A10000010000000000000062 /* Output */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000061 /* OutputSink.swift */,
+			);
+			path = Output;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -233,6 +244,7 @@
 				A10000010000000000000050 /* FormatterEngine.swift in Sources */,
 				A10000010000000000000051 /* FormatterError.swift in Sources */,
 				A10000010000000000000052 /* DSPySubprocessFormatter.swift in Sources */,
+				A10000010000000000000060 /* OutputSink.swift in Sources */,
 				A10000010000000000000006 /* HUDState.swift in Sources */,
 				A10000010000000000000007 /* HUDPanelController.swift in Sources */,
 				A10000010000000000000008 /* HUDContentView.swift in Sources */,

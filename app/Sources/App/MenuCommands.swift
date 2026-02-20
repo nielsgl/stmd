@@ -35,11 +35,15 @@ struct MenuCommandsView: View {
 
             Divider()
 
-            Button("Copy Last Markdown") {}
-                .disabled(true)
+            Button("Copy Last Markdown") {
+                coordinator.copyLastMarkdown()
+            }
+            .disabled(!coordinator.canCopyLastMarkdown)
 
-            Button("Copy Last Transcript") {}
-                .disabled(true)
+            Button("Copy Last Transcript") {
+                coordinator.copyLastTranscript()
+            }
+            .disabled(!coordinator.canCopyLastTranscript)
 
             Divider()
 
