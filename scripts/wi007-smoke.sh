@@ -95,7 +95,7 @@ struct SmokeHarness {
 
         var baseEnv: [String: String] = [
             "PATH": "\(fakeBin):/bin:/usr/bin",
-            "WHISPERKIT_MODEL": modelPath,
+            "WHISPERKIT_MODEL": "large-v3",
             "SHERPA_ONNX_MODEL_PATH": modelPath,
             "PARAKEET_MODEL_PATH": modelPath,
         ]
@@ -128,6 +128,23 @@ struct SmokeHarness {
             let whisper = WhisperKitEngine(environment: whisperEnv)
             let whisperText = try await whisper.transcribe(audioURL: audioURL)
             expect(whisperText == "whisper transcript", "whisper happy path transcript")
+            expect((whisper as TranscriptionEngineStatusHinting).shouldShowModelPreparationState, "model-id should show model preparation state")
+
+            var whisperLocalModelPathEnv = baseEnv
+            whisperLocalModelPathEnv["WHISPERKIT_MODEL_PATH"] = modelPath
+            let whisperLocalModelPath = WhisperKitEngine(environment: whisperLocalModelPathEnv)
+            expect(!(whisperLocalModelPath as TranscriptionEngineStatusHinting).shouldShowModelPreparationState, "explicit model-path should skip model preparation state")
+
+            var whisperPathInModelEnv = baseEnv
+            whisperPathInModelEnv["WHISPERKIT_MODEL"] = modelPath
+            let whisperPathInModel = WhisperKitEngine(environment: whisperPathInModelEnv)
+            expect(!(whisperPathInModel as TranscriptionEngineStatusHinting).shouldShowModelPreparationState, "path-like WHISPERKIT_MODEL should skip model preparation state")
+
+            var whisperDefaultModelEnv = baseEnv
+            whisperDefaultModelEnv["WHISPERKIT_MODEL"] = ""
+            let whisperDefaultModel = WhisperKitEngine(environment: whisperDefaultModelEnv)
+            let whisperDefaultModelText = try await whisperDefaultModel.transcribe(audioURL: audioURL)
+            expect(whisperDefaultModelText == "whisper transcript", "missing WHISPERKIT_MODEL should fall back to default model id")
 
             whisperEnv["WHISPER_FAKE_MODE"] = "runtime"
             await expectThrows("whisper runtime failure maps taxonomy", {
@@ -162,7 +179,7 @@ struct SmokeHarness {
 
             var cliMissingEnv = baseEnv
             cliMissingEnv["PATH"] = ""
-            cliMissingEnv["WHISPERKIT_CLI_PATH"] = ""
+            cliMissingEnv["WHISPERKIT_CLI_PATH"] = "\(tmpPath)/definitely-missing-whisperkit-cli"
             await expectThrows("cli missing taxonomy", {
                 _ = try await WhisperKitEngine(environment: cliMissingEnv).transcribe(audioURL: audioURL)
             }, validate: { error in
@@ -171,7 +188,7 @@ struct SmokeHarness {
             })
 
             var modelMissingEnv = baseEnv
-            modelMissingEnv["WHISPERKIT_MODEL"] = ""
+            modelMissingEnv["WHISPERKIT_MODEL"] = "\(tmpPath)/missing-local-model"
             await expectThrows("model missing taxonomy", {
                 _ = try await WhisperKitEngine(environment: modelMissingEnv).transcribe(audioURL: audioURL)
             }, validate: { error in
