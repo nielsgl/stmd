@@ -1,7 +1,7 @@
 # WI-005 - Output Delivery And Permissions
 
 ## Status
-In Progress
+Done
 
 ## Work Item Metadata
 - PRD: `PRD-001`
@@ -11,10 +11,10 @@ In Progress
 - Plan option: `Option 1 (clipboard-first OutputSink + best-effort auto-paste + HUD fallback)`
 
 ## Work Item Status
-- Status: `In Progress`
-- Current phase: `Step 5 verification completed`
+- Status: `Done`
+- Current phase: `Step 7 cleanup completed`
 - Plan Gate: `Approved`
-- Ship Gate: `Pending`
+- Ship Gate: `Approved`
 
 ## Objective
 Implement output delivery semantics: always set clipboard and auto-paste when Accessibility is granted.
