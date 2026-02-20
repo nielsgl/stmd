@@ -1,7 +1,7 @@
 # WI-004 - DSPy Subprocess Formatting
 
 ## Status
-In Progress
+Done
 
 ## Work Item Metadata
 - PRD: `PRD-001`
@@ -11,10 +11,10 @@ In Progress
 - Plan option: `Option 1 (Swift formatter adapter + Python JSONL runner + deterministic fallback)`
 
 ## Work Item Status
-- Status: `In Progress`
-- Current phase: `Step 5 verification completed`
+- Status: `Done`
+- Current phase: `Step 7 cleanup completed`
 - Plan Gate: `Approved`
-- Ship Gate: `Pending`
+- Ship Gate: `Approved`
 
 ## Objective
 Implement `FormatterEngine` using a Python DSPy subprocess with JSONL stdin/stdout contract.
