@@ -1,7 +1,7 @@
 # WI-007 - Transcription Engine Pluggability
 
 ## Status
-In Progress
+Done
 
 ## Objective
 Introduce a pluggable transcription layer with `WhisperKitEngine` as the MVP default and `SherpaOnnxEngine` (Parakeet) as a secondary selectable engine, while preserving existing error semantics and pipeline behavior.
