@@ -5,7 +5,7 @@ Build a macOS menu bar app that turns dictated speech into polished Markdown and
 
 Primary flow:
 1. Toggle recording with `Option+Space`.
-2. Transcribe locally using Parakeet (offline).
+2. Transcribe locally using a pluggable STT engine (WhisperKit default, sherpa-onnx Parakeet secondary).
 3. Format transcript into Markdown via DSPy (hosted LLM for MVP).
 4. Deliver output by always setting clipboard and auto-pasting when Accessibility permission is available.
 5. Expose menu actions to copy last Markdown and last transcript.
@@ -32,7 +32,9 @@ Keep OS integration native in Swift and isolate AI components behind interfaces.
 - `OverlayHUD`: bottom-center status overlay with deterministic states.
 - `TranscriptionEngine` protocol:
   - `transcribe(audioURL) async -> String`
-  - MVP implementation: `ParakeetCLIEngine` via subprocess.
+  - MVP default implementation: `WhisperKitEngine` via subprocess.
+  - MVP secondary implementation: `SherpaOnnxEngine` (Parakeet) via subprocess.
+  - Runtime selection via `TranscriptionEngineFactory`.
 - `FormatterEngine` protocol:
   - `format(transcript) async -> (markdown: String, debug_transcript: String)`
   - MVP implementation: `DSPySubprocessFormatter` via stdin/stdout JSONL.
@@ -62,10 +64,15 @@ Validation contract:
 - Required response keys: `markdown`, `debug_transcript`.
 - Missing required keys or malformed JSON triggers formatting fallback behavior.
 
-### Swift -> Parakeet CLI
-Required invocation shape:
+### Swift -> STT subprocess adapters
+MVP engine adapters:
+- `WhisperKitEngine` (default path)
+- `SherpaOnnxEngine` for Parakeet via sherpa-onnx (secondary path)
+
+Representative invocation shapes:
 ```bash
-parakeet_cli --model <path> --audio <wav_path> [--lang auto]
+whisperkit-cli transcribe --model <model_id_or_path> --audio-path <wav_path>
+sherpa-onnx ... --model <path> --tokens <path> --audio <wav_path>
 ```
 
 Accepted stdout formats:
@@ -78,6 +85,7 @@ Wrapper behavior contract:
 - Missing CLI binary: classify as `cli-missing`.
 - Missing model/path config: classify as `model-missing`.
 - Malformed/empty stdout after successful exit: classify as `malformed-output`.
+- No silent engine auto-fallback in MVP unless explicitly enabled by configuration.
 
 ### Formatter process lifecycle (MVP)
 - **MVP policy: per-request subprocess only**.
@@ -132,6 +140,11 @@ Transition contract:
   - `DSPY_API_KEY`
   - `DSPY_API_BASE`
   - `DSPY_MODEL`
+  - `STT_ENGINE_DEFAULT` (`whisperkit` or `sherpaOnnxParakeet`)
+  - `WHISPERKIT_CLI_PATH`
+  - `WHISPERKIT_MODEL`
+  - `SHERPA_ONNX_CLI_PATH`
+  - `SHERPA_ONNX_MODEL_PATH`
 - Precedence:
   - explicit runtime arguments (if provided) override `.env`
   - `.env` values override hardcoded defaults
@@ -144,6 +157,7 @@ Transition contract:
 - M0: app shell, menu bar, hotkey, HUD shell.
 - M1: reliable audio capture and meter.
 - M2: Parakeet CLI transcription.
+- M2b: transcription pluggability pivot (WI-007): WhisperKit default + sherpa-onnx Parakeet secondary.
 - M3: DSPy formatting subprocess.
 - M4: output delivery (clipboard + conditional paste).
 - M5: settings and UX polish.
@@ -156,6 +170,10 @@ Functional criteria:
 - Formatting failures degrade gracefully using raw transcript fallback markdown code block.
 - Menu actions can copy last markdown and transcript.
 - All MVP WIs are completed with per-WI validation evidence.
+- Dual-engine transcription matrix passes:
+  - default `whisperkit` selection works,
+  - explicit `sherpaOnnxParakeet` selection works,
+  - both emit normalized error taxonomy for missing CLI/model, timeout, malformed output, runtime failure.
 
 Guardrail targets for MVP readiness (M3 Pro baseline):
 - Reliability: at least `19/20` successful end-to-end runs for <=60s dictations.
@@ -165,14 +183,14 @@ Guardrail targets for MVP readiness (M3 Pro baseline):
 ## Work Items
 - WI-001 App shell + hotkey + HUD
 - WI-002 Audio capture and metering
-- WI-003 Parakeet CLI transcription
-- WI-003 Status: `Done` (mirrors `docs/STATUS.md`)
+- WI-003 Parakeet CLI transcription (historical, `Done`)
+- WI-007 Transcription engine pluggability (WhisperKit default + sherpa-onnx Parakeet)
 - WI-004 DSPy subprocess formatting
 - WI-005 Output delivery and permissions
 - WI-006 Polish, settings, and hardening
 
 ## Post-MVP Upgrade Paths
-- Replace Parakeet CLI with embedded runtime (Path B).
+- Replace subprocess STT engines with embedded runtime(s) where justified.
 - Add VAD-based auto-stop.
 - Add history (SQLite).
 - Add fully local formatter model.

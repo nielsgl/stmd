@@ -9,6 +9,7 @@ This file is the runtime status source of truth for PRD/WI execution.
 | 1 | WI-001 | App shell + hotkey + HUD | Done | none | codex/prd-001-wi-001-app-shell-hotkey-hud | .worktrees/prd-001-wi-001 | codex (claim-state=closed; claim-owner=codex; claim-token=codex/prd-001-wi-001; claimed-at=2026-02-19T16:32:54Z; plan-gate=approved; ship-gate=approved) |
 | 1 | WI-002 | Audio capture and metering | Done | WI-001 | codex/prd-001-wi-002-audio-capture-and-metering | .worktrees/prd-001-wi-002 | codex (claim-state=closed; claim-owner=codex; claim-token=codex/prd-001-wi-002; claimed-at=2026-02-19T16:58:09Z; plan-gate=approved; ship-gate=approved; merged-at=2026-02-19T22:31:10Z) |
 | 2 | WI-003 | Parakeet CLI transcription | Done | WI-002 | codex/prd-001-wi-003-parakeet-cli-transcription | .worktrees/prd-001-wi-003 | codex (claim-state=closed; claim-owner=codex; claim-token=codex/prd-001-wi-003; claimed-at=2026-02-19T22:39:34Z; plan-gate=approved; ship-gate=approved; merged-at=2026-02-19T23:03:48Z) |
-| 2 | WI-004 | DSPy subprocess formatting | Planned | WI-003 | tbd | tbd | unassigned |
-| 3 | WI-005 | Output delivery and permissions | Planned | WI-004 | tbd | tbd | unassigned |
-| 4 | WI-006 | Polish, settings, and hardening | Planned | WI-005 | tbd | tbd | unassigned |
+| 3 | WI-007 | Transcription engine pluggability (WhisperKit + sherpa-onnx) | Planned | WI-003 | tbd | tbd | unassigned |
+| 4 | WI-004 | DSPy subprocess formatting | Planned | WI-007 | tbd | tbd | unassigned |
+| 5 | WI-005 | Output delivery and permissions | Planned | WI-004 | tbd | tbd | unassigned |
+| 6 | WI-006 | Polish, settings, and hardening | Planned | WI-005 | tbd | tbd | unassigned |
