@@ -1,0 +1,140 @@
+import Foundation
+
+struct TranscriptionCLIShared {
+    static func resolveCLIPath(
+        explicitPathOrName: String?,
+        fallbackCLIName: String,
+        environment: [String: String],
+        fileManager: FileManager
+    ) -> String? {
+        if let explicitPathOrName {
+            let trimmed = explicitPathOrName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                return resolveExecutable(namedOrPathed: trimmed, environment: environment, fileManager: fileManager)
+            }
+        }
+
+        return resolveExecutable(namedOrPathed: fallbackCLIName, environment: environment, fileManager: fileManager)
+    }
+
+    static func runProcess(
+        executablePath: String,
+        arguments: [String],
+        environment: [String: String],
+        timeoutSeconds: Int
+    ) async throws -> (exitCode: Int32, stdout: String, stderr: String) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executablePath)
+        process.arguments = arguments
+
+        var processEnvironment = environment
+        processEnvironment["PATH"] = environment["PATH"]
+        process.environment = processEnvironment
+
+        let stdoutPipe = Pipe()
+        let stderrPipe = Pipe()
+        process.standardOutput = stdoutPipe
+        process.standardError = stderrPipe
+
+        let timeoutNanos = UInt64(timeoutSeconds) * 1_000_000_000
+
+        return try await withThrowingTaskGroup(of: (exitCode: Int32, stdout: String, stderr: String).self) { group in
+            group.addTask {
+                try process.run()
+                process.waitUntilExit()
+
+                let stdoutData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
+                let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+                let stdout = String(data: stdoutData, encoding: .utf8) ?? ""
+                let stderr = String(data: stderrData, encoding: .utf8) ?? ""
+
+                return (process.terminationStatus, stdout, stderr)
+            }
+
+            group.addTask {
+                try await Task.sleep(nanoseconds: timeoutNanos)
+                if process.isRunning {
+                    process.terminate()
+                    throw TranscriptionError.timeout(seconds: timeoutSeconds)
+                }
+
+                while !Task.isCancelled {
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                }
+                throw CancellationError()
+            }
+
+            defer { group.cancelAll() }
+            guard let first = try await group.next() else {
+                throw TranscriptionError.runtimeFailure(exitCode: -1, details: "No process result returned")
+            }
+            return first
+        }
+    }
+
+    static func parseTranscript(from stdout: String) throws -> String {
+        let trimmed = stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw TranscriptionError.malformedOutput
+        }
+
+        if trimmed.first == "{" {
+            guard let data = trimmed.data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw TranscriptionError.malformedOutput
+            }
+
+            if let transcript = json["transcript"] as? String {
+                let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !normalized.isEmpty else {
+                    throw TranscriptionError.malformedOutput
+                }
+                return normalized
+            }
+
+            if let text = json["text"] as? String {
+                let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !normalized.isEmpty else {
+                    throw TranscriptionError.malformedOutput
+                }
+                return normalized
+            }
+
+            throw TranscriptionError.malformedOutput
+        }
+
+        return trimmed
+    }
+
+    static func sanitizedDetails(from stderr: String) -> String {
+        let trimmed = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return "No stderr output."
+        }
+
+        if trimmed.count <= 240 {
+            return trimmed
+        }
+        let endIndex = trimmed.index(trimmed.startIndex, offsetBy: 240)
+        return String(trimmed[..<endIndex]) + "..."
+    }
+
+    private static func resolveExecutable(
+        namedOrPathed value: String,
+        environment: [String: String],
+        fileManager: FileManager
+    ) -> String? {
+        if value.contains("/") {
+            return fileManager.isExecutableFile(atPath: value) ? value : nil
+        }
+
+        let pathValue = environment["PATH"] ?? ""
+        for component in pathValue.split(separator: ":") {
+            let candidate = String(component) + "/" + value
+            if fileManager.isExecutableFile(atPath: candidate) {
+                return candidate
+            }
+        }
+        return nil
+    }
+}

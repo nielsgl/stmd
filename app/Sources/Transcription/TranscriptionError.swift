@@ -27,7 +27,7 @@ extension TranscriptionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .cliMissing:
-            return "Transcription failed (cli-missing): 'parakeet_cli' was not found on PATH."
+            return "Transcription failed (cli-missing): configured transcription CLI was not found."
         case let .modelMissing(expectedPath):
             return "Transcription failed (model-missing): model file not found at \(expectedPath)."
         case let .timeout(seconds):

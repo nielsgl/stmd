@@ -35,7 +35,13 @@ final class AppCoordinator: ObservableObject {
 
     init() {
         audioRecorder = AVAudioEngineRecorder()
-        transcriptionEngine = ParakeetCLIEngine()
+        do {
+            transcriptionEngine = try TranscriptionEngineFactory.make()
+        } catch {
+            let details = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+            let message = details.isEmpty ? "Engine factory resolution failed." : details
+            transcriptionEngine = FailingTranscriptionEngine(details: message)
+        }
         stateController = AppStateController(audioRecorder: audioRecorder, transcriptionEngine: transcriptionEngine)
         hotkeyManager = CarbonHotkeyManager()
         hudController = HUDPanelController()
@@ -96,5 +102,13 @@ final class AppCoordinator: ObservableObject {
         }
 
         NSWorkspace.shared.open(url)
+    }
+}
+
+private struct FailingTranscriptionEngine: TranscriptionEngine {
+    let details: String
+
+    func transcribe(audioURL: URL) async throws -> String {
+        throw TranscriptionError.runtimeFailure(exitCode: -1, details: details)
     }
 }
