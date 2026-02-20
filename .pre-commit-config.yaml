@@ -1,0 +1,41 @@
+# See https://pre-commit.com for more information
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.13
+    hooks:
+      - id: ruff
+        args: [--fix, --config=dictatemd/pyproject.toml]
+        files: ^dictatemd/.*\.py$
+      - id: ruff-format
+        args: [--config=dictatemd/pyproject.toml]
+        files: ^dictatemd/.*\.py$
+
+  - repo: https://github.com/asottile/pyupgrade
+    rev: v3.21.2
+    hooks:
+      - id: pyupgrade
+        args: [--py314-plus]
+        files: ^dictatemd/.*\.py$
+
+  - repo: local
+    hooks:
+      - id: swiftformat
+        name: swiftformat
+        entry: bash -c 'if command -v swiftformat >/dev/null 2>&1; then swiftformat "$@"; else echo "swiftformat not installed; skipping"; fi' --
+        language: system
+        files: ^app/.*\.swift$
+      - id: swiftlint
+        name: swiftlint
+        entry: bash -c 'if command -v swiftlint >/dev/null 2>&1; then for f in "$@"; do swiftlint lint --path "$f" || exit 1; done; else echo "swiftlint not installed; skipping"; fi' --
+        language: system
+        files: ^app/.*\.swift$
+
+default_language_version:
+  python: python3.14

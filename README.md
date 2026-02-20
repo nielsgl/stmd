@@ -7,14 +7,12 @@ Speed to Markdown macOS menu bar app (planned MVP):
 - Output is always copied to clipboard and auto-pasted when Accessibility is granted
 
 ## Current status
-This repository now has **WI-001 app implementation in progress**.
+This repository now has shipped app shell/audio/transcription and in-progress formatter integration.
 
 Present in repo:
-- `app/` (macOS menu bar app shell, hotkey manager, HUD shell)
+- `app/` (macOS menu bar app)
+- `dictatemd/` (Python DSPy formatter package)
 - `docs/` planning + WI execution state
-
-Not yet present:
-- `formatter/` Python DSPy subprocess implementation (later WI)
 
 Canonical planning docs:
 - `/Users/niels.van.Galen.last/code/stmd/docs/prd/PRD-001-dictatemd-mvp.md`
@@ -25,9 +23,11 @@ Canonical planning docs:
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-004-dspy-subprocess-formatting.md`
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-005-output-delivery-and-permissions.md`
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-006-polish-settings-and-hardening.md`
+- `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-007-transcription-engine-pluggability.md`
+- `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-008-settings-ui-and-runtime-config.md`
 
 ## How to validate the project now
-Use both document checks and app build checks.
+Use document checks, app build checks, and formatter package checks.
 
 From repo root:
 
@@ -38,10 +38,15 @@ find docs -type f | sort
 # 2) Confirm WI status board
 cat docs/STATUS.md
 
-# 3) Build WI-001 app shell
+# 3) Build app
 xcodebuild -project app/DictateMD.xcodeproj -scheme DictateMD -configuration Debug build
 
-# 4) Read the PRD contract
+# 4) Validate formatter package
+(cd dictatemd && uv sync)
+(cd dictatemd && uv run ruff check dictatemd)
+(cd dictatemd && uv run dictatemd-format-test --help)
+
+# 5) Read the PRD contract
 cat docs/prd/PRD-001-dictatemd-mvp.md
 ```
 
@@ -55,9 +60,33 @@ cat docs/prd/PRD-001-dictatemd-mvp.md
   - `xcodebuild -project app/DictateMD.xcodeproj -scheme DictateMD -configuration Debug build`
 - Open in Xcode:
   - `open app/DictateMD.xcodeproj`
+- Run formatter CLI test:
+  - `cd dictatemd && uv sync`
+  - `uv run dictatemd-format-test --dictation "summarize this into markdown bullets"`
+
+## Formatter package docs
+Detailed formatter instructions live in:
+- `/Users/niels.van.Galen.last/code/stmd/dictatemd/README.md`
+
+## Agent/new-worktree bootstrap
+When starting work in a fresh worktree:
+
+```bash
+# from repo root
+git status --short
+
+# bootstrap formatter env (required before formatter commands)
+cd dictatemd
+uv sync
+
+# optional sanity checks
+uv run ruff check dictatemd
+uv run dictatemd-format-test --help
+uv run pre-commit install -c ../.pre-commit-config.yaml
+uv run pre-commit run --all-files -c ../.pre-commit-config.yaml
+```
+
+Agents should assume `uv sync` is required in each new worktree before running formatter scripts.
 
 ## Next updates expected
-As later WIs land, this README will be expanded with:
-- formatter subprocess run commands
-- integrated end-to-end run steps
-- environment setup details for DSPy config
+As later WIs land, this README will be expanded with integrated end-to-end output delivery steps.

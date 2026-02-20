@@ -1,0 +1,252 @@
+import Foundation
+
+final class DSPySubprocessFormatter: FormatterEngine {
+    private struct CommandSpec {
+        let executable: String
+        let arguments: [String]
+        let workingDirectory: URL
+    }
+
+    private struct FormatterResponse {
+        let markdown: String
+        let debugTranscript: String
+        let meta: [String: Any]?
+    }
+
+    private enum LaunchError: Error {
+        case executableNotFound
+    }
+
+    private static let defaultTimeoutSeconds = 30
+
+    private let environment: [String: String]
+    private let timeoutSeconds: Int
+
+    init(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        timeoutSeconds: Int = DSPySubprocessFormatter.defaultTimeoutSeconds
+    ) {
+        self.environment = environment
+        self.timeoutSeconds = timeoutSeconds
+    }
+
+    func format(transcript: String) async throws -> (markdown: String, debugTranscript: String) {
+        let request = try makeRequestPayload(dictation: transcript)
+        var launchFailures = 0
+
+        for command in commandChain() {
+            do {
+                let result = try await runProcess(command: command, requestPayload: request)
+                if result.exitCode != 0 {
+                    let details = sanitizedDetails(from: result.stderr)
+                    throw FormatterError.runtimeFailure(exitCode: result.exitCode, details: details)
+                }
+
+                let parsed = try parseResponse(stdout: result.stdout, originalTranscript: transcript)
+                return (markdown: parsed.markdown, debugTranscript: parsed.debugTranscript)
+            } catch LaunchError.executableNotFound {
+                launchFailures += 1
+                continue
+            }
+        }
+
+        if launchFailures > 0 {
+            throw FormatterError.cliMissing
+        }
+
+        throw FormatterError.runtimeFailure(exitCode: -1, details: "No formatter command attempts were available.")
+    }
+
+    private func commandChain() -> [CommandSpec] {
+        let repoRoot = resolvedRepoRoot()
+        var commands: [CommandSpec] = []
+
+        if let explicitCommand = environment["FORMATTER_CMD"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !explicitCommand.isEmpty,
+           let parsed = parseCommandLine(explicitCommand) {
+            commands.append(
+                CommandSpec(
+                    executable: parsed.executable,
+                    arguments: parsed.arguments,
+                    workingDirectory: repoRoot
+                )
+            )
+        }
+
+        commands.append(
+            CommandSpec(
+                executable: "uv",
+                arguments: ["run", "dictatemd"],
+                workingDirectory: repoRoot.appendingPathComponent("dictatemd", isDirectory: true)
+            )
+        )
+
+        commands.append(
+            CommandSpec(
+                executable: "python3",
+                arguments: ["-m", "dictatemd"],
+                workingDirectory: repoRoot.appendingPathComponent("dictatemd", isDirectory: true)
+            )
+        )
+
+        return commands
+    }
+
+    private func resolvedRepoRoot() -> URL {
+        if let configured = environment["FORMATTER_PROJECT_ROOT"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !configured.isEmpty {
+            return URL(fileURLWithPath: configured, isDirectory: true)
+        }
+
+        return URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+    }
+
+    private func parseCommandLine(_ command: String) -> (executable: String, arguments: [String])? {
+        let parts = command.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard let executable = parts.first else {
+            return nil
+        }
+
+        return (executable: executable, arguments: Array(parts.dropFirst()))
+    }
+
+    private func makeRequestPayload(dictation: String) throws -> Data {
+        let request: [String: Any] = [
+            "dictation": dictation,
+            "preset": "auto",
+        ]
+
+        let requestData = try JSONSerialization.data(withJSONObject: request)
+        var payload = requestData
+        payload.append(0x0A)
+        return payload
+    }
+
+    private func runProcess(command: CommandSpec, requestPayload: Data) async throws -> (exitCode: Int32, stdout: String, stderr: String) {
+        let process = Process()
+        guard let executablePath = resolveExecutablePath(namedOrPathed: command.executable) else {
+            throw LaunchError.executableNotFound
+        }
+        process.executableURL = URL(fileURLWithPath: executablePath)
+        process.arguments = command.arguments
+        process.currentDirectoryURL = command.workingDirectory
+
+        var processEnvironment = environment
+        processEnvironment["PATH"] = environment["PATH"]
+        process.environment = processEnvironment
+
+        let stdinPipe = Pipe()
+        let stdoutPipe = Pipe()
+        let stderrPipe = Pipe()
+        process.standardInput = stdinPipe
+        process.standardOutput = stdoutPipe
+        process.standardError = stderrPipe
+
+        do {
+            try process.run()
+        } catch {
+            throw LaunchError.executableNotFound
+        }
+
+        stdinPipe.fileHandleForWriting.write(requestPayload)
+        stdinPipe.fileHandleForWriting.closeFile()
+
+        let timeoutNanos = UInt64(timeoutSeconds) * 1_000_000_000
+
+        return try await withThrowingTaskGroup(of: (Int32, String, String).self) { group in
+            group.addTask {
+                process.waitUntilExit()
+                let stdout = String(data: stdoutPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                let stderr = String(data: stderrPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                return (process.terminationStatus, stdout, stderr)
+            }
+
+            group.addTask {
+                try await Task.sleep(nanoseconds: timeoutNanos)
+                if process.isRunning {
+                    process.terminate()
+                    throw FormatterError.timeout(seconds: self.timeoutSeconds)
+                }
+
+                while !Task.isCancelled {
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                }
+                throw CancellationError()
+            }
+
+            defer { group.cancelAll() }
+            guard let first = try await group.next() else {
+                throw FormatterError.runtimeFailure(exitCode: -1, details: "No formatter result returned.")
+            }
+
+            return (first.0, first.1, first.2)
+        }
+    }
+
+    private func parseResponse(stdout: String, originalTranscript: String) throws -> FormatterResponse {
+        let nonEmptyLines = stdout
+            .split(whereSeparator: \.isNewline)
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+
+        guard nonEmptyLines.count == 1,
+              let responseData = nonEmptyLines[0].data(using: .utf8),
+              let responseJSON = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any]
+        else {
+            throw FormatterError.malformedOutput
+        }
+
+        guard let markdownRaw = responseJSON["markdown"] as? String else {
+            throw FormatterError.malformedOutput
+        }
+
+        let markdown = markdownRaw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !markdown.isEmpty else {
+            throw FormatterError.malformedOutput
+        }
+
+        let debugTranscriptRaw = responseJSON["debug_transcript"] as? String
+        let normalizedDebug = (debugTranscriptRaw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let debugTranscript = normalizedDebug.isEmpty && !originalTranscript.isEmpty ? originalTranscript : normalizedDebug
+
+        if debugTranscript.isEmpty && !originalTranscript.isEmpty {
+            throw FormatterError.malformedOutput
+        }
+
+        return FormatterResponse(
+            markdown: markdown,
+            debugTranscript: debugTranscript,
+            meta: responseJSON["meta"] as? [String: Any]
+        )
+    }
+
+    private func sanitizedDetails(from stderr: String) -> String {
+        let trimmed = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return "No stderr output."
+        }
+
+        if trimmed.count <= 240 {
+            return trimmed
+        }
+
+        let index = trimmed.index(trimmed.startIndex, offsetBy: 240)
+        return String(trimmed[..<index]) + "..."
+    }
+
+    private func resolveExecutablePath(namedOrPathed value: String) -> String? {
+        if value.contains("/") {
+            return FileManager.default.isExecutableFile(atPath: value) ? value : nil
+        }
+
+        let pathValue = environment["PATH"] ?? ""
+        for component in pathValue.split(separator: ":") {
+            let candidate = String(component) + "/" + value
+            if FileManager.default.isExecutableFile(atPath: candidate) {
+                return candidate
+            }
+        }
+
+        return nil
+    }
+}

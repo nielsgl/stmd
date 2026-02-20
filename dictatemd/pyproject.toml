@@ -1,0 +1,49 @@
+[project]
+name = "dictatemd"
+version = "0.1.0"
+description = "DSPy formatter subprocess for DictateMD"
+readme = "README.md"
+authors = [
+    { name = "Niels van Galen Last", email = "nvangalenlast@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "dspy>=3.1.3",
+    "python-dotenv>=1.2.1",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.5.1",
+    "pytest>=9.0.2",
+    "pytest-cov>=7.0.0",
+    "ruff>=0.15.2",
+]
+
+[project.scripts]
+dictatemd = "dictatemd:main"
+dictatemd-format-test = "dictatemd.format_test:main"
+
+[build-system]
+requires = ["uv_build>=0.10.4,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "dictatemd"
+module-root = ""
+
+[tool.black]
+line-length = 100
+
+[tool.ruff]
+fix = true
+line-length = 100
+indent-width = 4
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "Q", "I"]
+ignore = ["B007", "F841"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true

@@ -46,7 +46,7 @@ enum HUDState: Equatable {
         case .transcribing:
             return "Running speech recognition"
         case .formatting:
-            return "Placeholder state for WI-004"
+            return "Running DSPy formatter subprocess"
         case .delivering:
             return "Placeholder state for WI-005"
         case .deliveringFallback:
