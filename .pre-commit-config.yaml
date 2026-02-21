@@ -11,18 +11,18 @@ repos:
     rev: v0.14.13
     hooks:
       - id: ruff
-        args: [--fix, --config=dictatemd/pyproject.toml]
-        files: ^dictatemd/.*\.py$
+        args: [--fix, --config=pyproject.toml]
+        files: ^stmd/.*\.py$
       - id: ruff-format
-        args: [--config=dictatemd/pyproject.toml]
-        files: ^dictatemd/.*\.py$
+        args: [--config=pyproject.toml]
+        files: ^stmd/.*\.py$
 
   - repo: https://github.com/asottile/pyupgrade
     rev: v3.21.2
     hooks:
       - id: pyupgrade
         args: [--py314-plus]
-        files: ^dictatemd/.*\.py$
+        files: ^stmd/.*\.py$
 
   - repo: local
     hooks:
