@@ -8,6 +8,8 @@ struct MenuCommandsView: View {
         VStack(alignment: .leading) {
             Text("State: \(coordinator.stateController.hudState.title)")
             Text("Engine: \(coordinator.activeTranscriptionEngineName)")
+            Text("Hotkey: Option+Space")
+            Text("Paste mode: \(coordinator.pasteModeName)")
             if let hotkeyError = coordinator.hotkeyError {
                 Text("Hotkey issue: \(hotkeyError)")
             }
@@ -24,6 +26,12 @@ struct MenuCommandsView: View {
 
             Button("Reset To Idle") {
                 coordinator.stateController.dismissError()
+            }
+
+            Divider()
+
+            Button("Settings…") {
+                coordinator.showSettingsWindow()
             }
 
             Divider()

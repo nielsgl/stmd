@@ -48,6 +48,9 @@ uv run stmd-format-test --help
 
 # 5) Read the PRD contract
 cat docs/prd/PRD-001-dictatemd-mvp.md
+
+# 6) Run WI-006 hardening smoke harness
+./scripts/wi006-smoke.sh
 ```
 
 ## Implementation workflow (recommended)
@@ -89,3 +92,11 @@ Agents should assume `uv sync` is required in each new worktree before running f
 
 ## Next updates expected
 As later WIs land, this README will be expanded with integrated end-to-end output delivery steps.
+
+## WI-006 settings contract
+- Menu includes `Settings…` for:
+  - hotkey is fixed to `Option+Space` per PRD locked UX decision
+  - paste mode (`auto-paste when trusted` or `clipboard only`)
+  - formatter `.env` values (`DSPY_MODEL`, `DSPY_API_BASE`, `DSPY_API_KEY`)
+- Formatter values are persisted in repo `.env` (MVP policy) and API key values are redacted from surfaced runtime diagnostics.
+- STT config remains `.env`-driven in WI-006 (`STT_ENGINE_DEFAULT`, CLI/model path keys); full STT settings UI is deferred to WI-008.

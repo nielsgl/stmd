@@ -226,12 +226,18 @@ final class DSPySubprocessFormatter: FormatterEngine {
             return "No stderr output."
         }
 
-        if trimmed.count <= 240 {
-            return trimmed
+        let knownSecrets = [
+            environment["DSPY_API_KEY"] ?? "",
+            environment["OPENAI_API_KEY"] ?? "",
+        ]
+        let redacted = SecretRedactor.redact(trimmed, knownSecrets: knownSecrets)
+
+        if redacted.count <= 240 {
+            return redacted
         }
 
-        let index = trimmed.index(trimmed.startIndex, offsetBy: 240)
-        return String(trimmed[..<index]) + "..."
+        let index = redacted.index(redacted.startIndex, offsetBy: 240)
+        return String(redacted[..<index]) + "..."
     }
 
     private func resolveExecutablePath(namedOrPathed value: String) -> String? {

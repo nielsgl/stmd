@@ -14,7 +14,7 @@ enum HUDState: Equatable {
     var title: String {
         switch self {
         case .idle:
-            return "Idle"
+            return "Ready"
         case .recording:
             return "Recording"
         case .preparingModel:
@@ -26,7 +26,7 @@ enum HUDState: Equatable {
         case .delivering:
             return "Delivering"
         case .deliveringFallback:
-            return "Delivering Fallback"
+            return "Formatting Fallback"
         case .done:
             return "Done"
         case let .error(context):
@@ -38,7 +38,7 @@ enum HUDState: Equatable {
     var subtitle: String {
         switch self {
         case .idle:
-            return "Press Option+Space to start"
+            return "Press the configured hotkey to start dictation"
         case let .recording(level):
             return "Press Option+Space to stop (\(Int(level * 100))%)"
         case .preparingModel:
@@ -46,11 +46,11 @@ enum HUDState: Equatable {
         case .transcribing:
             return "Running speech recognition"
         case .formatting:
-            return "Running DSPy formatter subprocess"
+            return "Running DSPy formatter"
         case .delivering:
-            return "Writing markdown to clipboard and auto-pasting if permitted"
+            return "Updating clipboard and auto-pasting when enabled"
         case .deliveringFallback:
-            return "Preparing transcript fallback"
+            return "Applying transcript fallback markdown"
         case let .done(info):
             return info ?? "Workflow complete"
         case let .error(context):

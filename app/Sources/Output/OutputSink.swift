@@ -65,16 +65,20 @@ struct CGEventKeystrokePaster: KeystrokePasting {
     }
 }
 
-struct SystemOutputSink: OutputSink {
+final class SystemOutputSink: OutputSink {
+    var pasteMode: PasteMode
+
     private let clipboardWriter: ClipboardWriting
     private let accessibilityChecker: AccessibilityTrustChecking
     private let paster: KeystrokePasting
 
     init(
+        pasteMode: PasteMode = .defaultMode,
         clipboardWriter: ClipboardWriting = SystemClipboardWriter(),
         accessibilityChecker: AccessibilityTrustChecking = SystemAccessibilityTrustChecker(),
         paster: KeystrokePasting = CGEventKeystrokePaster()
     ) {
+        self.pasteMode = pasteMode
         self.clipboardWriter = clipboardWriter
         self.accessibilityChecker = accessibilityChecker
         self.paster = paster
@@ -88,6 +92,16 @@ struct SystemOutputSink: OutputSink {
                 pasteSucceeded: false,
                 accessibilityTrusted: accessibilityChecker.isTrusted(),
                 errorMessage: "Failed to write markdown to clipboard."
+            )
+        }
+
+        if pasteMode == .clipboardOnly {
+            return OutputDeliveryResult(
+                clipboardWritten: true,
+                pasteAttempted: false,
+                pasteSucceeded: false,
+                accessibilityTrusted: accessibilityChecker.isTrusted(),
+                errorMessage: nil
             )
         }
 

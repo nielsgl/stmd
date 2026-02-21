@@ -207,6 +207,8 @@ SWIFT
 
 swiftc \
   "$TMP_DIR/SmokeHarness.swift" \
+  "$REPO_ROOT/app/Sources/App/RuntimeConfigResolver.swift" \
+  "$REPO_ROOT/app/Sources/App/SecretRedactor.swift" \
   "$REPO_ROOT/app/Sources/Transcription/TranscriptionEngine.swift" \
   "$REPO_ROOT/app/Sources/Transcription/TranscriptionError.swift" \
   "$REPO_ROOT/app/Sources/Transcription/TranscriptionCLIShared.swift" \

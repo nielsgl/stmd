@@ -8,9 +8,18 @@ struct HUDContentView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(state.title)
-                .font(.headline)
-                .foregroundStyle(.primary)
+            HStack {
+                Text(state.title)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                Spacer()
+                Text(stateTagText)
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.1))
+                    .clipShape(Capsule())
+            }
 
             if let errorMessage {
                 VStack(alignment: .leading, spacing: 4) {
@@ -59,7 +68,7 @@ struct HUDContentView: View {
             }
         }
         .padding(14)
-        .frame(width: 420, alignment: .leading)
+        .frame(width: 440, alignment: .leading)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
@@ -82,6 +91,19 @@ struct HUDContentView: View {
             return nil
         }
         return context.message
+    }
+
+    private var stateTagText: String {
+        switch state {
+        case .recording:
+            return "LIVE"
+        case .error:
+            return "ERROR"
+        case .done:
+            return "DONE"
+        default:
+            return "ACTIVE"
+        }
     }
 
     private func copyErrorDetails() {

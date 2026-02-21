@@ -114,6 +114,7 @@ SWIFT
 
 swiftc \
   "$TMP_DIR/WI005OutputSinkSmoke.swift" \
+  "$REPO_ROOT/app/Sources/App/AppSettings.swift" \
   "$REPO_ROOT/app/Sources/Output/OutputSink.swift" \
   -o "$TMP_DIR/wi005-output-sink-smoke"
 
