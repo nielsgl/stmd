@@ -79,9 +79,9 @@ Implement output delivery semantics: always set clipboard and auto-paste when Ac
 - Plan gate evidence:
   - explicit implementation approval from user: `PLEASE IMPLEMENT THIS PLAN:`
 - Validation evidence:
-  - `(cd dictatemd && uv sync)` -> pass
-  - `(cd dictatemd && uv run dictatemd-format-test --help)` -> pass
-  - `(cd dictatemd && uv run ruff check dictatemd)` -> pass (tool auto-fixes under current local config; WI kept scoped by reverting unrelated formatter-file edits before commit)
+  - `uv sync` -> pass
+  - `uv run stmd-format-test --help` -> pass
+  - `uv run ruff check stmd` -> pass (tool auto-fixes under current local config; WI kept scoped by reverting unrelated formatter-file edits before commit)
   - `./scripts/wi005-output-sink-smoke.sh` -> `WI-005 output sink smoke: PASS`
   - `./scripts/wi007-smoke.sh` -> `WI-007 smoke harness: PASS`
   - `xcodebuild -project app/DictateMD.xcodeproj -scheme DictateMD -configuration Debug build CODE_SIGNING_ALLOWED=NO` -> `BUILD SUCCEEDED`

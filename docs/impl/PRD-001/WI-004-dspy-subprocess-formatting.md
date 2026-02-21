@@ -39,8 +39,8 @@ Implement `FormatterEngine` using a Python DSPy subprocess with JSONL stdin/stdo
 - Spawn one formatter subprocess per formatting request.
 - Resolve invocation chain with deterministic precedence:
   - `FORMATTER_CMD` override.
-  - `uv run dictatemd` (from `dictatemd/` working directory).
-  - `python3 -m dictatemd` (from `dictatemd/` working directory).
+  - `uv run stmd` (from repo root working directory).
+  - `python3 -m stmd` (from repo root working directory).
 - Fallback to next command only when launch/command resolution fails.
 - Send single-line JSON request: `{"dictation":"...","preset":"auto"}`.
 - Enforce `30s` timeout per formatter request.
@@ -54,10 +54,10 @@ Implement `FormatterEngine` using a Python DSPy subprocess with JSONL stdin/stdo
   - `app/Sources/Formatting/FormatterError.swift`
   - `app/Sources/Formatting/DSPySubprocessFormatter.swift`
 - Added Python formatter package:
-  - `dictatemd/pyproject.toml`
-  - `dictatemd/dictatemd/__main__.py`
-  - `dictatemd/dictatemd/dspy_program.py`
-  - `dictatemd/dictatemd/format_test.py` (manual CLI formatter validation entrypoint)
+  - `pyproject.toml`
+  - `stmd/__main__.py`
+  - `stmd/dspy_program.py`
+  - `stmd/format_test.py` (manual CLI formatter validation entrypoint)
 - Updated `AppStateController`:
   - injects `FormatterEngine`
   - stores `lastMarkdown`
@@ -81,10 +81,10 @@ Implement `FormatterEngine` using a Python DSPy subprocess with JSONL stdin/stdo
 - Plan gate evidence:
   - explicit implementation approval from user: `PLEASE IMPLEMENT THIS PLAN`.
 - Validation evidence:
-  - `python3 -m py_compile dictatemd/dictatemd/__main__.py dictatemd/dictatemd/dspy_program.py` -> pass
-  - `(cd dictatemd && uv run dictatemd-format-test --help)` -> pass
-  - `(cd dictatemd && uv run ruff check dictatemd)` -> `All checks passed!`
-  - `(cd dictatemd && uv run pytest -q)` -> `no tests ran`
+  - `python3 -m py_compile stmd/__main__.py stmd/dspy_program.py` -> pass
+  - `uv run stmd-format-test --help` -> pass
+  - `uv run ruff check stmd` -> `All checks passed!`
+  - `uv run pytest -q` -> `no tests ran`
   - `./scripts/wi007-smoke.sh` -> `WI-007 smoke harness: PASS`
   - `xcodebuild -project app/DictateMD.xcodeproj -scheme DictateMD -configuration Debug build CODE_SIGNING_ALLOWED=NO` -> `BUILD SUCCEEDED`
 - Validation-path toolchain evidence:

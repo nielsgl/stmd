@@ -11,7 +11,7 @@ This repository now has shipped app shell/audio/transcription and in-progress fo
 
 Present in repo:
 - `app/` (macOS menu bar app)
-- `dictatemd/` (Python DSPy formatter package)
+- `stmd/` (Python DSPy formatter package)
 - `docs/` planning + WI execution state
 
 Canonical planning docs:
@@ -42,9 +42,9 @@ cat docs/STATUS.md
 xcodebuild -project app/DictateMD.xcodeproj -scheme DictateMD -configuration Debug build
 
 # 4) Validate formatter package
-(cd dictatemd && uv sync)
-(cd dictatemd && uv run ruff check dictatemd)
-(cd dictatemd && uv run dictatemd-format-test --help)
+uv sync
+uv run ruff check stmd
+uv run stmd-format-test --help
 
 # 5) Read the PRD contract
 cat docs/prd/PRD-001-dictatemd-mvp.md
@@ -61,12 +61,12 @@ cat docs/prd/PRD-001-dictatemd-mvp.md
 - Open in Xcode:
   - `open app/DictateMD.xcodeproj`
 - Run formatter CLI test:
-  - `cd dictatemd && uv sync`
-  - `uv run dictatemd-format-test --dictation "summarize this into markdown bullets"`
+  - `uv sync`
+  - `uv run stmd-format-test --dictation "summarize this into markdown bullets"`
 
 ## Formatter package docs
 Detailed formatter instructions live in:
-- `/Users/niels.van.Galen.last/code/stmd/dictatemd/README.md`
+- `/Users/niels.van.Galen.last/code/stmd/docs/formatter-python.md`
 
 ## Agent/new-worktree bootstrap
 When starting work in a fresh worktree:
@@ -76,14 +76,13 @@ When starting work in a fresh worktree:
 git status --short
 
 # bootstrap formatter env (required before formatter commands)
-cd dictatemd
 uv sync
 
 # optional sanity checks
-uv run ruff check dictatemd
-uv run dictatemd-format-test --help
-uv run pre-commit install -c ../.pre-commit-config.yaml
-uv run pre-commit run --all-files -c ../.pre-commit-config.yaml
+uv run ruff check stmd
+uv run stmd-format-test --help
+uv run pre-commit install -c .pre-commit-config.yaml
+uv run pre-commit run --all-files -c .pre-commit-config.yaml
 ```
 
 Agents should assume `uv sync` is required in each new worktree before running formatter scripts.

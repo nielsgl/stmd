@@ -4,12 +4,12 @@
 This repository has active implementation work. The active source of truth for WI lifecycle still lives under `docs/`.
 
 - `docs/prd/`: canonical product requirements (currently `PRD-001`).
-- `docs/impl/PRD-001/`: one implementation spec per work item (`WI-001` to `WI-006`).
+- `docs/impl/PRD-001/`: one implementation spec per work item (`WI-001` onward; see `docs/STATUS.md`).
 - `docs/STATUS.md`: runtime status board for WI state (`Planned`, `In Progress`, `Blocked`, `Done`).
-- `dictatemd/`: Python DSPy formatter package and CLI test tooling.
+- `stmd/`: Python DSPy formatter package and CLI test tooling.
 - `README.md` and `PROJECT.md`: high-level context and architecture notes.
 
-Current code layout: `app/` (Swift macOS app) and `dictatemd/` (Python DSPy subprocess package).
+Current code layout: `app/` (Swift macOS app) and `stmd/` (Python DSPy subprocess package).
 
 ## Build, Test, and Development Commands
 Use these commands to validate docs, app build, and formatter package readiness:
@@ -20,18 +20,18 @@ cat docs/STATUS.md                      # inspect live WI status board
 rg -n "\| (Planned|In Progress|Blocked|Done) \|" docs/STATUS.md  # status distribution sanity check
 cat docs/prd/PRD-001-dictatemd-mvp.md   # verify contract/source-of-truth details
 xcodebuild -project app/DictateMD.xcodeproj -scheme DictateMD -configuration Debug build CODE_SIGNING_ALLOWED=NO
-(cd dictatemd && uv sync)               # REQUIRED in every new worktree before formatter commands
-(cd dictatemd && uv run ruff check dictatemd)
-(cd dictatemd && uv run dictatemd-format-test --help)
+uv sync                                 # REQUIRED in every new worktree before formatter commands
+uv run ruff check stmd
+uv run stmd-format-test --help
 ```
 
 ## New Worktree Bootstrap (Agents)
-- For any new git worktree, run `uv sync` inside `dictatemd/` before using formatter scripts (`uv run dictatemd` or `uv run dictatemd-format-test`).
+- For any new git worktree, run `uv sync` from repo root before using formatter scripts (`uv run stmd` or `uv run stmd-format-test`).
 - Do not assume `.venv` portability across worktrees.
-- If formatter commands fail unexpectedly, re-run `(cd dictatemd && uv sync)` first.
-- Install and run pre-commit from `dictatemd/` while targeting repo-root config:
-  - `(cd dictatemd && uv run pre-commit install -c ../.pre-commit-config.yaml)`
-  - `(cd dictatemd && uv run pre-commit run --all-files -c ../.pre-commit-config.yaml)`
+- If formatter commands fail unexpectedly, re-run `uv sync` from repo root first.
+- Install and run pre-commit from repo root:
+  - `uv run pre-commit install -c .pre-commit-config.yaml`
+  - `uv run pre-commit run --all-files -c .pre-commit-config.yaml`
 
 ## Coding Style & Naming Conventions
 For documentation updates:
