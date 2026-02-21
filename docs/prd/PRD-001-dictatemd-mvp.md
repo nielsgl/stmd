@@ -44,8 +44,14 @@ Keep OS integration native in Swift and isolate AI components behind interfaces.
   - fallback to clipboard-only when not granted
 
 ### Python Module
-- `formatter/` process using DSPy.
+- `stmd/` process using DSPy.
 - Request/response via JSONL on stdio.
+
+Representative formatter invocation shapes:
+```bash
+uv run stmd
+python3 -m stmd
+```
 
 ## Integration Contracts
 
