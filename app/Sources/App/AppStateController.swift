@@ -14,7 +14,7 @@ final class AppStateController: ObservableObject {
     private var errorTimeoutTask: Task<Void, Never>?
     private var transcribingStateTask: Task<Void, Never>?
     private let audioRecorder: AudioRecording
-    private let transcriptionEngine: TranscriptionEngine
+    private var transcriptionEngine: TranscriptionEngine
     private let formatterEngine: FormatterEngine
     private let outputSink: OutputSink
     private var isAwaitingMicrophonePermission = false
@@ -73,6 +73,10 @@ final class AppStateController: ObservableObject {
         errorTimeoutTask?.cancel()
         errorTimeoutTask = nil
         transition(to: .idle)
+    }
+
+    func updateTranscriptionEngine(_ engine: TranscriptionEngine) {
+        transcriptionEngine = engine
     }
 
     private func startRecording() {
@@ -213,6 +217,8 @@ final class AppStateController: ObservableObject {
             let doneInfo: String?
             if !deliveryResult.accessibilityTrusted {
                 doneInfo = "Clipboard ready. Auto-paste requires Accessibility permission."
+            } else if !deliveryResult.pasteAttempted {
+                doneInfo = "Clipboard ready (paste mode: clipboard only)."
             } else if deliveryResult.pasteAttempted && !deliveryResult.pasteSucceeded {
                 doneInfo = "Clipboard ready. Auto-paste attempt was not completed in the target app."
             } else {

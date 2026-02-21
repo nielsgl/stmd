@@ -29,6 +29,12 @@
 		A10000010000000000000051 /* FormatterError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000054 /* FormatterError.swift */; };
 		A10000010000000000000052 /* DSPySubprocessFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000055 /* DSPySubprocessFormatter.swift */; };
 		A10000010000000000000060 /* OutputSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000061 /* OutputSink.swift */; };
+		A10000010000000000000070 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000071 /* AppSettings.swift */; };
+		A10000010000000000000072 /* AppSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000073 /* AppSettingsStore.swift */; };
+		A10000010000000000000074 /* DotEnvConfigStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000075 /* DotEnvConfigStore.swift */; };
+		A10000010000000000000076 /* RuntimeConfigResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000077 /* RuntimeConfigResolver.swift */; };
+		A10000010000000000000078 /* SecretRedactor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000079 /* SecretRedactor.swift */; };
+		A1000001000000000000007A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000007B /* SettingsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -55,6 +61,12 @@
 		A10000010000000000000054 /* FormatterError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatterError.swift; sourceTree = "<group>"; };
 		A10000010000000000000055 /* DSPySubprocessFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSPySubprocessFormatter.swift; sourceTree = "<group>"; };
 		A10000010000000000000061 /* OutputSink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputSink.swift; sourceTree = "<group>"; };
+		A10000010000000000000071 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		A10000010000000000000073 /* AppSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsStore.swift; sourceTree = "<group>"; };
+		A10000010000000000000075 /* DotEnvConfigStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DotEnvConfigStore.swift; sourceTree = "<group>"; };
+		A10000010000000000000077 /* RuntimeConfigResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeConfigResolver.swift; sourceTree = "<group>"; };
+		A10000010000000000000079 /* SecretRedactor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretRedactor.swift; sourceTree = "<group>"; };
+		A1000001000000000000007B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -104,6 +116,12 @@
 				A10000010000000000000011 /* DictateMDApp.swift */,
 				A10000010000000000000012 /* AppStateController.swift */,
 				A10000010000000000000013 /* MenuCommands.swift */,
+				A10000010000000000000071 /* AppSettings.swift */,
+				A10000010000000000000073 /* AppSettingsStore.swift */,
+				A10000010000000000000075 /* DotEnvConfigStore.swift */,
+				A10000010000000000000077 /* RuntimeConfigResolver.swift */,
+				A10000010000000000000079 /* SecretRedactor.swift */,
+				A1000001000000000000007B /* SettingsView.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -245,6 +263,12 @@
 				A10000010000000000000051 /* FormatterError.swift in Sources */,
 				A10000010000000000000052 /* DSPySubprocessFormatter.swift in Sources */,
 				A10000010000000000000060 /* OutputSink.swift in Sources */,
+				A10000010000000000000070 /* AppSettings.swift in Sources */,
+				A10000010000000000000072 /* AppSettingsStore.swift in Sources */,
+				A10000010000000000000074 /* DotEnvConfigStore.swift in Sources */,
+				A10000010000000000000076 /* RuntimeConfigResolver.swift in Sources */,
+				A10000010000000000000078 /* SecretRedactor.swift in Sources */,
+				A1000001000000000000007A /* SettingsView.swift in Sources */,
 				A10000010000000000000006 /* HUDState.swift in Sources */,
 				A10000010000000000000007 /* HUDPanelController.swift in Sources */,
 				A10000010000000000000008 /* HUDContentView.swift in Sources */,

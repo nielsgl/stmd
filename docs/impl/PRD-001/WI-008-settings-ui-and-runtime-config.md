@@ -47,6 +47,9 @@ Add a first-class settings experience to configure transcription runtime values 
 - Verify invalid paths produce clear diagnostics and do not crash the app.
 - Verify fallback to defaults when settings are empty.
 - Verify WI-007 transcription regressions remain green via `scripts/wi007-smoke.sh`.
+- Capture quantitative PRD guardrail benchmark evidence for final MVP sign-off:
+  - Reliability: measured table of `20` E2E runs (<=60s dictations) with success count and pass/fail against `19/20`.
+  - Latency: measured table for <=30s dictations with computed `p50` and `p95` and pass/fail against PRD targets.
 
 ## Risks and mitigations
 - Risk: settings and env precedence become confusing.
@@ -61,3 +64,4 @@ Add a first-class settings experience to configure transcription runtime values 
 - [ ] Model switcher presets and custom override behavior verified.
 - [ ] Runtime precedence behavior documented and validated.
 - [ ] WI-007 HUD-state and smoke-harness regressions passed.
+- [ ] Quantitative PRD guardrail evidence table recorded (reliability + latency) and linked for PRD-001 final ship gate review.

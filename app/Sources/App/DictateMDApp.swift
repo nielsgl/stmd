@@ -28,24 +28,30 @@ final class AppCoordinator: ObservableObject {
     private let hotkeyManager: HotkeyManaging
     private let hudController: HUDPanelController
     private let audioRecorder: AudioRecording
-    private let transcriptionEngine: TranscriptionEngine
+    private var transcriptionEngine: TranscriptionEngine
     private let formatterEngine: FormatterEngine
-    private let outputSink: OutputSink
+    private let outputSink: SystemOutputSink
+    private let settingsStore: AppSettingsStore
+    private var settingsWindow: NSWindow?
+    private var settings: AppSettings
     private var audioPlayer: AVAudioPlayer?
     private var cancellables = Set<AnyCancellable>()
     private var didStart = false
 
     init() {
+        settingsStore = AppSettingsStore()
+        settings = settingsStore.load()
         audioRecorder = AVAudioEngineRecorder()
+        outputSink = SystemOutputSink(pasteMode: settings.pasteMode)
+
         do {
-            transcriptionEngine = try TranscriptionEngineFactory.make()
+            transcriptionEngine = try TranscriptionEngineFactory.make(dotenvPath: settingsStore.dotEnvPath)
         } catch {
             let details = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
             let message = details.isEmpty ? "Engine factory resolution failed." : details
             transcriptionEngine = FailingTranscriptionEngine(details: message)
         }
         formatterEngine = DSPySubprocessFormatter()
-        outputSink = SystemOutputSink()
         stateController = AppStateController(
             audioRecorder: audioRecorder,
             transcriptionEngine: transcriptionEngine,
@@ -97,6 +103,10 @@ final class AppCoordinator: ObservableObject {
         String(describing: type(of: transcriptionEngine))
     }
 
+    var pasteModeName: String {
+        settings.pasteMode.displayName
+    }
+
     var canCopyLastMarkdown: Bool {
         guard let markdown = stateController.lastMarkdown?.trimmingCharacters(in: .whitespacesAndNewlines) else {
             return false
@@ -133,6 +143,36 @@ final class AppCoordinator: ObservableObject {
         copyToClipboard(value: transcript, label: "transcript")
     }
 
+    func showSettingsWindow() {
+        let view = SettingsView(
+            initialSettings: settings,
+            dotEnvPath: settingsStore.dotEnvPath.path,
+            onSave: { [weak self] updated in
+                self?.applySettings(updated) ?? "Settings coordinator is unavailable."
+            },
+            onClose: { [weak self] in
+                self?.settingsWindow?.close()
+            }
+        )
+
+        let host = NSHostingView(rootView: view)
+        if settingsWindow == nil {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 580, height: 520),
+                styleMask: [.titled, .closable, .miniaturizable],
+                backing: .buffered,
+                defer: false
+            )
+            window.center()
+            window.title = "DictateMD Settings"
+            settingsWindow = window
+        }
+
+        settingsWindow?.contentView = host
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     private func copyToClipboard(value: String, label: String) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
@@ -160,6 +200,24 @@ final class AppCoordinator: ObservableObject {
         }
 
         NSWorkspace.shared.open(url)
+    }
+
+    private func applySettings(_ updated: AppSettings) -> String? {
+        do {
+            try settingsStore.save(updated)
+            settings = updated
+            outputSink.pasteMode = updated.pasteMode
+            transcriptionEngine = try TranscriptionEngineFactory.make(dotenvPath: settingsStore.dotEnvPath)
+            stateController.updateTranscriptionEngine(transcriptionEngine)
+            hotkeyError = nil
+            return nil
+        } catch {
+            let message = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+            let normalized = message.isEmpty ? "Failed to apply settings." : message
+            stateController.transitionToError(normalized)
+            hotkeyError = normalized
+            return normalized
+        }
     }
 }
 

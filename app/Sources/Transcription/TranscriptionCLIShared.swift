@@ -112,11 +112,13 @@ struct TranscriptionCLIShared {
             return "No stderr output."
         }
 
-        if trimmed.count <= 240 {
-            return trimmed
+        let redacted = SecretRedactor.redact(trimmed)
+
+        if redacted.count <= 240 {
+            return redacted
         }
-        let endIndex = trimmed.index(trimmed.startIndex, offsetBy: 240)
-        return String(trimmed[..<endIndex]) + "..."
+        let endIndex = redacted.index(redacted.startIndex, offsetBy: 240)
+        return String(redacted[..<endIndex]) + "..."
     }
 
     private static func resolveExecutable(

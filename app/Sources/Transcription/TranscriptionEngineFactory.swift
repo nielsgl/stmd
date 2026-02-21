@@ -1,12 +1,15 @@
 import Foundation
 
 enum TranscriptionEngineFactoryError: Error, LocalizedError {
-    case unsupportedEngine(String)
+    case unsupportedEngine(value: String, source: String)
 
     var errorDescription: String? {
         switch self {
-        case let .unsupportedEngine(value):
-            return "Transcription failed (runtime-failure): unsupported STT_ENGINE_DEFAULT '\(value)'."
+        case let .unsupportedEngine(value, source):
+            return """
+            Transcription failed (runtime-failure): unsupported STT_ENGINE_DEFAULT '\(value)' from \(source).
+            Supported values: whisperkit, sherpaOnnxParakeet.
+            """
         }
     }
 }
@@ -47,14 +50,14 @@ enum TranscriptionEngineFactory {
             if let type = TranscriptionEngineType(configValue: dotenvValue) {
                 return type
             }
-            throw TranscriptionEngineFactoryError.unsupportedEngine(dotenvValue)
+            throw TranscriptionEngineFactoryError.unsupportedEngine(value: dotenvValue, source: ".env")
         }
 
         if let processValue = process["STT_ENGINE_DEFAULT"] {
             if let type = TranscriptionEngineType(configValue: processValue) {
                 return type
             }
-            throw TranscriptionEngineFactoryError.unsupportedEngine(processValue)
+            throw TranscriptionEngineFactoryError.unsupportedEngine(value: processValue, source: "process environment")
         }
 
         return .defaultEngine
@@ -73,8 +76,7 @@ enum TranscriptionEngineFactory {
         if let dotenvPath {
             pathURL = dotenvPath
         } else {
-            let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            pathURL = cwd.appendingPathComponent(".env")
+            pathURL = RuntimeConfigResolver.resolveDotEnvPath()
         }
 
         guard let data = try? Data(contentsOf: pathURL),
