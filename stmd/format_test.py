@@ -1,9 +1,7 @@
-from __future__ import annotations
-
 import argparse
 import json
-import sys
 from pathlib import Path
+import sys
 from typing import Final
 
 from dotenv import load_dotenv
@@ -16,15 +14,13 @@ DEFAULT_SAMPLE_TEXT: Final[str] = (
 
 
 def _load_env() -> None:
-    package_root = Path(__file__).resolve().parents[1]
-    repo_root = package_root.parent
+    repo_root = Path(__file__).resolve().parents[1]
     load_dotenv(repo_root / ".env", override=False)
-    load_dotenv(package_root / ".env", override=True)
 
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="dictatemd-format-test",
+        prog="stmd-format-test",
         description="Run DictateMD DSPy formatter from CLI with sample or provided dictation.",
     )
     parser.add_argument(

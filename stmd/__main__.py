@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import json
 from pathlib import Path
 import sys
@@ -38,11 +36,9 @@ def main() -> int:
     started = time.perf_counter()
 
     try:
-        # Load shared repo .env first, then package-local .env for optional overrides.
-        package_root = Path(__file__).resolve().parents[1]
-        repo_root = package_root.parent
+        # Load repo-level .env deterministically for all run contexts (including worktrees).
+        repo_root = Path(__file__).resolve().parents[1]
         load_dotenv(repo_root / ".env", override=False)
-        load_dotenv(package_root / ".env", override=True)
 
         payload = _read_request()
         dictation = payload.get("dictation")

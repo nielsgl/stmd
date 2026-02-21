@@ -1,4 +1,4 @@
-"""DictateMD formatter package."""
+"""stmd formatter package."""
 
 
 def main() -> None:

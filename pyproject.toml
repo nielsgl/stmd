@@ -1,5 +1,5 @@
 [project]
-name = "dictatemd"
+name = "stmd"
 version = "0.1.0"
 description = "DSPy formatter subprocess for DictateMD"
 readme = "README.md"
@@ -21,15 +21,15 @@ dev = [
 ]
 
 [project.scripts]
-dictatemd = "dictatemd:main"
-dictatemd-format-test = "dictatemd.format_test:main"
+stmd = "stmd:main"
+stmd-format-test = "stmd.format_test:main"
 
 [build-system]
 requires = ["uv_build>=0.10.4,<0.11.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "dictatemd"
+module-name = "stmd"
 module-root = ""
 
 [tool.black]
