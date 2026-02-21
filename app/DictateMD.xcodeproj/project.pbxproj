@@ -71,7 +71,7 @@
 		A1000001000000000000000B = {
 			isa = PBXGroup;
 			children = (
-				A1000001000000000000000C /* Sources */, 
+				A1000001000000000000000C /* Sources */,
 				A10000010000000000000009 /* Products */,
 			);
 			sourceTree = "<group>";

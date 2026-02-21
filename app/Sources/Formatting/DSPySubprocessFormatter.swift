@@ -76,16 +76,16 @@ final class DSPySubprocessFormatter: FormatterEngine {
         commands.append(
             CommandSpec(
                 executable: "uv",
-                arguments: ["run", "dictatemd"],
-                workingDirectory: repoRoot.appendingPathComponent("dictatemd", isDirectory: true)
+                arguments: ["run", "stmd"],
+                workingDirectory: repoRoot
             )
         )
 
         commands.append(
             CommandSpec(
                 executable: "python3",
-                arguments: ["-m", "dictatemd"],
-                workingDirectory: repoRoot.appendingPathComponent("dictatemd", isDirectory: true)
+                arguments: ["-m", "stmd"],
+                workingDirectory: repoRoot
             )
         )
 
