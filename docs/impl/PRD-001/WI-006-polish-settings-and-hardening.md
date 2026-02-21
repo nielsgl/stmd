@@ -1,7 +1,7 @@
 # WI-006 - Polish Settings And Hardening
 
 ## Status
-In Progress
+Done
 
 ## Work Item Metadata
 - PRD: `PRD-001`
@@ -11,10 +11,10 @@ In Progress
 - Plan option: `Option 1 (minimal settings + hardening, STT full UI deferred to WI-008)`
 
 ## Work Item Status
-- Status: `In Progress`
-- Current phase: `Step 6 ship gate pending`
+- Status: `Done`
+- Current phase: `Step 7 cleanup completed`
 - Plan Gate: `Approved`
-- Ship Gate: `Pending`
+- Ship Gate: `Approved`
 
 ## Objective
 Add MVP polish controls and harden end-to-end behavior for reliable daily use.
