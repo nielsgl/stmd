@@ -1,6 +1,6 @@
 import Foundation
 
-final class DSPySubprocessFormatter: FormatterEngine {
+final class DSPySubprocessFormatter: FormatterEngine, FormatterDiagnosticsProviding {
     private struct CommandSpec {
         let executable: String
         let arguments: [String]
@@ -21,6 +21,7 @@ final class DSPySubprocessFormatter: FormatterEngine {
 
     private let environment: [String: String]
     private let timeoutSeconds: Int
+    private(set) var lastDiagnostics: FormatterRunDiagnostics?
 
     init(
         environment: [String: String] = ProcessInfo.processInfo.environment,
@@ -39,10 +40,29 @@ final class DSPySubprocessFormatter: FormatterEngine {
                 let result = try await runProcess(command: command, requestPayload: request)
                 if result.exitCode != 0 {
                     let details = sanitizedDetails(from: result.stderr)
+                    lastDiagnostics = FormatterRunDiagnostics(
+                        executablePath: result.executablePath,
+                        arguments: result.arguments,
+                        rawStdout: TranscriptionCLIShared.boundedPayload(result.stdout),
+                        rawStderr: TranscriptionCLIShared.boundedPayload(result.stderr),
+                        durationMs: result.durationMs,
+                        markdownPreview: "",
+                        meta: [:]
+                    )
                     throw FormatterError.runtimeFailure(exitCode: result.exitCode, details: details)
                 }
 
                 let parsed = try parseResponse(stdout: result.stdout, originalTranscript: transcript)
+                let normalizedMeta = normalizeMeta(parsed.meta)
+                lastDiagnostics = FormatterRunDiagnostics(
+                    executablePath: result.executablePath,
+                    arguments: result.arguments,
+                    rawStdout: TranscriptionCLIShared.boundedPayload(result.stdout),
+                    rawStderr: TranscriptionCLIShared.boundedPayload(result.stderr),
+                    durationMs: result.durationMs,
+                    markdownPreview: TranscriptionCLIShared.boundedPayload(parsed.markdown, maxCharacters: 1000),
+                    meta: normalizedMeta
+                )
                 return (markdown: parsed.markdown, debugTranscript: parsed.debugTranscript)
             } catch LaunchError.executableNotFound {
                 launchFailures += 1
@@ -122,7 +142,16 @@ final class DSPySubprocessFormatter: FormatterEngine {
         return payload
     }
 
-    private func runProcess(command: CommandSpec, requestPayload: Data) async throws -> (exitCode: Int32, stdout: String, stderr: String) {
+    private struct ProcessRunResult {
+        let executablePath: String
+        let arguments: [String]
+        let exitCode: Int32
+        let stdout: String
+        let stderr: String
+        let durationMs: Int
+    }
+
+    private func runProcess(command: CommandSpec, requestPayload: Data) async throws -> ProcessRunResult {
         let process = Process()
         guard let executablePath = resolveExecutablePath(namedOrPathed: command.executable) else {
             throw LaunchError.executableNotFound
@@ -152,13 +181,22 @@ final class DSPySubprocessFormatter: FormatterEngine {
         stdinPipe.fileHandleForWriting.closeFile()
 
         let timeoutNanos = UInt64(timeoutSeconds) * 1_000_000_000
+        let start = Date()
 
-        return try await withThrowingTaskGroup(of: (Int32, String, String).self) { group in
+        return try await withThrowingTaskGroup(of: ProcessRunResult.self) { group in
             group.addTask {
                 process.waitUntilExit()
                 let stdout = String(data: stdoutPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
                 let stderr = String(data: stderrPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-                return (process.terminationStatus, stdout, stderr)
+                let durationMs = Int(Date().timeIntervalSince(start) * 1000)
+                return ProcessRunResult(
+                    executablePath: executablePath,
+                    arguments: command.arguments,
+                    exitCode: process.terminationStatus,
+                    stdout: stdout,
+                    stderr: stderr,
+                    durationMs: durationMs
+                )
             }
 
             group.addTask {
@@ -179,7 +217,7 @@ final class DSPySubprocessFormatter: FormatterEngine {
                 throw FormatterError.runtimeFailure(exitCode: -1, details: "No formatter result returned.")
             }
 
-            return (first.0, first.1, first.2)
+            return first
         }
     }
 
@@ -254,5 +292,16 @@ final class DSPySubprocessFormatter: FormatterEngine {
         }
 
         return nil
+    }
+
+    private func normalizeMeta(_ rawMeta: [String: Any]?) -> [String: String] {
+        guard let rawMeta else {
+            return [:]
+        }
+        var output: [String: String] = [:]
+        for (key, value) in rawMeta {
+            output[key] = String(describing: value)
+        }
+        return output
     }
 }

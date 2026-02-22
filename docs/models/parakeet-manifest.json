@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "recommended_model_id": "parakeet-v3-int8",
+  "models": [
+    {
+      "id": "parakeet-v3-int8",
+      "name": "Parakeet V3 int8",
+      "engine_type": "sherpaOnnxParakeet",
+      "size_mb": 1200,
+      "download_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+      "sha256": "",
+      "local_folder_name": "parakeet-v3-int8"
+    }
+  ]
+}

@@ -1,9 +1,32 @@
 import Foundation
 
 struct TranscriptionCLIShared {
+    struct ProcessRunResult {
+        let executablePath: String
+        let arguments: [String]
+        let exitCode: Int32
+        let stdout: String
+        let stderr: String
+        let durationMs: Int
+    }
+
     static func resolveCLIPath(
         explicitPathOrName: String?,
         fallbackCLIName: String,
+        environment: [String: String],
+        fileManager: FileManager
+    ) -> String? {
+        resolveCLIPath(
+            explicitPathOrName: explicitPathOrName,
+            fallbackCLINames: [fallbackCLIName],
+            environment: environment,
+            fileManager: fileManager
+        )
+    }
+
+    static func resolveCLIPath(
+        explicitPathOrName: String?,
+        fallbackCLINames: [String],
         environment: [String: String],
         fileManager: FileManager
     ) -> String? {
@@ -14,7 +37,12 @@ struct TranscriptionCLIShared {
             }
         }
 
-        return resolveExecutable(namedOrPathed: fallbackCLIName, environment: environment, fileManager: fileManager)
+        for candidate in fallbackCLINames {
+            if let resolved = resolveExecutable(namedOrPathed: candidate, environment: environment, fileManager: fileManager) {
+                return resolved
+            }
+        }
+        return nil
     }
 
     static func runProcess(
@@ -22,7 +50,7 @@ struct TranscriptionCLIShared {
         arguments: [String],
         environment: [String: String],
         timeoutSeconds: Int
-    ) async throws -> (exitCode: Int32, stdout: String, stderr: String) {
+    ) async throws -> ProcessRunResult {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executablePath)
         process.arguments = arguments
@@ -37,8 +65,9 @@ struct TranscriptionCLIShared {
         process.standardError = stderrPipe
 
         let timeoutNanos = UInt64(timeoutSeconds) * 1_000_000_000
+        let start = Date()
 
-        return try await withThrowingTaskGroup(of: (exitCode: Int32, stdout: String, stderr: String).self) { group in
+        return try await withThrowingTaskGroup(of: ProcessRunResult.self) { group in
             group.addTask {
                 try process.run()
                 process.waitUntilExit()
@@ -47,8 +76,16 @@ struct TranscriptionCLIShared {
                 let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
                 let stdout = String(data: stdoutData, encoding: .utf8) ?? ""
                 let stderr = String(data: stderrData, encoding: .utf8) ?? ""
+                let durationMs = Int(Date().timeIntervalSince(start) * 1000)
 
-                return (process.terminationStatus, stdout, stderr)
+                return ProcessRunResult(
+                    executablePath: executablePath,
+                    arguments: arguments,
+                    exitCode: process.terminationStatus,
+                    stdout: stdout,
+                    stderr: stderr,
+                    durationMs: durationMs
+                )
             }
 
             group.addTask {
@@ -119,6 +156,14 @@ struct TranscriptionCLIShared {
         }
         let endIndex = redacted.index(redacted.startIndex, offsetBy: 240)
         return String(redacted[..<endIndex]) + "..."
+    }
+
+    static func boundedPayload(_ text: String, maxCharacters: Int = 4000) -> String {
+        if text.count <= maxCharacters {
+            return text
+        }
+        let endIndex = text.index(text.startIndex, offsetBy: maxCharacters)
+        return String(text[..<endIndex]) + "...(truncated)"
     }
 
     private static func resolveExecutable(
