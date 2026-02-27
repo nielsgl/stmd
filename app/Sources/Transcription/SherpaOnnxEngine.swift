@@ -120,35 +120,45 @@ final class SherpaOnnxEngine: TranscriptionEngine, TranscriptionDiagnosticsProvi
         }
 
         if !isDirectory.boolValue {
-            return ["--model", modelPath, "--audio", audioPath, "--lang", "auto"]
+            if modelPath.lowercased().hasSuffix(".onnx") {
+                return [
+                    "--nemo-ctc-model=\(modelPath)",
+                    audioPath,
+                ]
+            }
+            throw TranscriptionError.modelMissing(expectedPath: modelPath)
         }
 
         let folderURL = URL(fileURLWithPath: modelPath, isDirectory: true)
         let nemo = folderURL.appendingPathComponent("model.nemo").path
         if fileManager.fileExists(atPath: nemo) {
-            return ["--model", nemo, "--audio", audioPath, "--lang", "auto"]
+            throw TranscriptionError.modelMissing(expectedPath: modelPath)
         }
 
-        let encoder = folderURL.appendingPathComponent("encoder.onnx").path
-        let decoder = folderURL.appendingPathComponent("decoder.onnx").path
-        let joiner = folderURL.appendingPathComponent("joiner.onnx").path
         let tokens = folderURL.appendingPathComponent("tokens.txt").path
-        if fileManager.fileExists(atPath: encoder),
-           fileManager.fileExists(atPath: decoder),
-           fileManager.fileExists(atPath: joiner),
+        let encoder = firstModelPath(prefix: "encoder", in: folderURL)
+        let decoder = firstModelPath(prefix: "decoder", in: folderURL)
+        let joiner = firstModelPath(prefix: "joiner", in: folderURL)
+
+        if let encoder, let decoder, let joiner,
            fileManager.fileExists(atPath: tokens) {
             return [
-                "--tokens", tokens,
-                "--encoder", encoder,
-                "--decoder", decoder,
-                "--joiner", joiner,
-                "--model-type", "nemo_transducer",
-                "--wave", audioPath,
+                "--tokens=\(tokens)",
+                "--encoder=\(encoder)",
+                "--decoder=\(decoder)",
+                "--joiner=\(joiner)",
+                "--model-type=transducer",
+                audioPath,
             ]
         }
 
-        if let onnxModel = firstONNXModel(in: folderURL) {
-            return ["--model", onnxModel, "--audio", audioPath, "--lang", "auto"]
+        if let onnxModel = firstONNXModel(in: folderURL),
+           fileManager.fileExists(atPath: tokens) {
+            return [
+                "--tokens=\(tokens)",
+                "--nemo-ctc-model=\(onnxModel)",
+                audioPath,
+            ]
         }
 
         throw TranscriptionError.modelMissing(expectedPath: modelPath)
@@ -157,6 +167,16 @@ final class SherpaOnnxEngine: TranscriptionEngine, TranscriptionDiagnosticsProvi
     private func firstONNXModel(in folderURL: URL) -> String? {
         let contents = (try? fileManager.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil)) ?? []
         return contents.first(where: { $0.pathExtension.lowercased() == "onnx" })?.path
+    }
+
+    private func firstModelPath(prefix: String, in folderURL: URL) -> String? {
+        let contents = (try? fileManager.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil)) ?? []
+        return contents
+            .first(where: { url in
+                let filename = url.lastPathComponent.lowercased()
+                return filename.hasPrefix(prefix.lowercased()) && filename.hasSuffix(".onnx")
+            })?
+            .path
     }
 
     func validateConfiguration() -> [String] {

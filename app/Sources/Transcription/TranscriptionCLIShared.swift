@@ -115,32 +115,43 @@ struct TranscriptionCLIShared {
             throw TranscriptionError.malformedOutput
         }
 
-        if trimmed.first == "{" {
-            guard let data = trimmed.data(using: .utf8),
-                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                throw TranscriptionError.malformedOutput
-            }
+        if let parsed = parseTranscriptFromJSONPayload(trimmed) {
+            return parsed
+        }
 
-            if let transcript = json["transcript"] as? String {
-                let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !normalized.isEmpty else {
-                    throw TranscriptionError.malformedOutput
-                }
-                return normalized
-            }
+        let lines = trimmed
+            .split(whereSeparator: \.isNewline)
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
 
-            if let text = json["text"] as? String {
-                let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !normalized.isEmpty else {
-                    throw TranscriptionError.malformedOutput
-                }
-                return normalized
+        for line in lines.reversed() {
+            if let parsed = parseTranscriptFromJSONPayload(line) {
+                return parsed
             }
-
-            throw TranscriptionError.malformedOutput
         }
 
         return trimmed
+    }
+
+    private static func parseTranscriptFromJSONPayload(_ payload: String) -> String? {
+        guard payload.first == "{",
+              let data = payload.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else {
+            return nil
+        }
+
+        if let transcript = json["transcript"] as? String {
+            let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            return normalized.isEmpty ? nil : normalized
+        }
+
+        if let text = json["text"] as? String {
+            let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return normalized.isEmpty ? nil : normalized
+        }
+
+        return nil
     }
 
     static func sanitizedDetails(from stderr: String) -> String {
