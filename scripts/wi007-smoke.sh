@@ -212,6 +212,7 @@ swiftc \
   "$REPO_ROOT/app/Sources/Transcription/TranscriptionEngine.swift" \
   "$REPO_ROOT/app/Sources/Transcription/TranscriptionError.swift" \
   "$REPO_ROOT/app/Sources/Transcription/TranscriptionCLIShared.swift" \
+  "$REPO_ROOT/app/Sources/Transcription/ManagedSherpaRuntime.swift" \
   "$REPO_ROOT/app/Sources/Transcription/WhisperKitEngine.swift" \
   "$REPO_ROOT/app/Sources/Transcription/SherpaOnnxEngine.swift" \
   "$REPO_ROOT/app/Sources/Transcription/TranscriptionEngineFactory.swift" \

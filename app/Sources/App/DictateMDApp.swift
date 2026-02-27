@@ -24,6 +24,9 @@ final class AppCoordinator: ObservableObject {
     let stateController: AppStateController
 
     @Published var hotkeyError: String?
+    @Published private(set) var modelCatalog: [ModelCatalogEntry] = []
+    @Published private(set) var modelDownloadProgress: ModelDownloadProgress?
+    @Published private(set) var showOnboarding: Bool = false
 
     private let hotkeyManager: HotkeyManaging
     private let hudController: HUDPanelController
@@ -32,6 +35,7 @@ final class AppCoordinator: ObservableObject {
     private let formatterEngine: FormatterEngine
     private let outputSink: SystemOutputSink
     private let settingsStore: AppSettingsStore
+    private let modelManager: ModelManaging
     private var settingsWindow: NSWindow?
     private var settings: AppSettings
     private var audioPlayer: AVAudioPlayer?
@@ -41,11 +45,30 @@ final class AppCoordinator: ObservableObject {
     init() {
         settingsStore = AppSettingsStore()
         settings = settingsStore.load()
+        modelManager = ModelManager()
         audioRecorder = AVAudioEngineRecorder()
         outputSink = SystemOutputSink(pasteMode: settings.pasteMode)
+        let initialCatalog = (try? modelManager.listModels()) ?? []
+        modelCatalog = initialCatalog
+        showOnboarding = !initialCatalog.contains(where: { $0.isDownloaded })
+        if settings.selectedModelID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if let current = try? modelManager.getCurrentModel() {
+                settings.selectedModelID = current
+            }
+        }
 
         do {
-            transcriptionEngine = try TranscriptionEngineFactory.make(dotenvPath: settingsStore.dotEnvPath)
+            let initialResolvedSherpaPath: String?
+            if settings.sherpaOnnxModelPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let initialSelectedModelID = settings.selectedModelID.trimmingCharacters(in: .whitespacesAndNewlines)
+                initialResolvedSherpaPath = initialSelectedModelID.isEmpty ? nil : (try? modelManager.localModelPath(for: initialSelectedModelID))
+            } else {
+                initialResolvedSherpaPath = settings.sherpaOnnxModelPath
+            }
+            transcriptionEngine = try TranscriptionEngineFactory.make(
+                dotenvPath: settingsStore.dotEnvPath,
+                runtimeOverrides: settings.runtimeSTTOverrides(resolvedSherpaModelPath: initialResolvedSherpaPath)
+            )
         } catch {
             let details = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
             let message = details.isEmpty ? "Engine factory resolution failed." : details
@@ -56,7 +79,16 @@ final class AppCoordinator: ObservableObject {
             audioRecorder: audioRecorder,
             transcriptionEngine: transcriptionEngine,
             formatterEngine: formatterEngine,
-            outputSink: outputSink
+            outputSink: outputSink,
+            runLoggingContext: RunLoggingContext(
+                enabled: settings.artifactLoggingEnabled,
+                configSnapshot: settings.runLoggingConfigSnapshot,
+                pipelineMode: settings.pipelineMode,
+                selectedModelID: settings.selectedModelID.isEmpty ? nil : settings.selectedModelID,
+                downloadDurationMs: nil,
+                cacheHit: nil,
+                modelUnloadDelaySeconds: settings.modelUnloadTimeout.delaySeconds
+            )
         )
         hotkeyManager = CarbonHotkeyManager()
         hudController = HUDPanelController()
@@ -93,6 +125,16 @@ final class AppCoordinator: ObservableObject {
             hotkeyError = message
             stateController.transitionToError(message)
         }
+
+        if showOnboarding {
+            showSettingsWindow()
+            if settings.autoDownloadRecommendedModelOnFirstRun {
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    _ = await self.downloadRecommendedModel()
+                }
+            }
+        }
     }
 
     var canPlayLastRecording: Bool {
@@ -100,7 +142,7 @@ final class AppCoordinator: ObservableObject {
     }
 
     var activeTranscriptionEngineName: String {
-        String(describing: type(of: transcriptionEngine))
+        settings.sttEngineDefault.displayName
     }
 
     var pasteModeName: String {
@@ -147,11 +189,38 @@ final class AppCoordinator: ObservableObject {
         let view = SettingsView(
             initialSettings: settings,
             dotEnvPath: settingsStore.dotEnvPath.path,
+            initialModelCatalog: modelCatalog,
+            initialModelProgress: modelDownloadProgress,
+            showOnboarding: showOnboarding,
             onSave: { [weak self] updated in
-                self?.applySettings(updated) ?? "Settings coordinator is unavailable."
+                self?.applySettings(updated) ?? ["Settings coordinator is unavailable."]
+            },
+            onTestConfiguration: { [weak self] updated in
+                self?.testConfiguration(updated) ?? ["Settings coordinator is unavailable."]
+            },
+            onRefreshModels: { [weak self] in
+                self?.refreshModelCatalog() ?? []
+            },
+            onDownloadRecommendedModel: { [weak self] in
+                await self?.downloadRecommendedModel() ?? "Settings coordinator is unavailable."
+            },
+            onDownloadModel: { [weak self] modelID in
+                await self?.downloadModel(modelID) ?? "Settings coordinator is unavailable."
+            },
+            onDeleteModel: { [weak self] modelID in
+                self?.deleteModel(modelID) ?? "Settings coordinator is unavailable."
+            },
+            onSelectModel: { [weak self] modelID in
+                self?.selectModel(modelID) ?? "Settings coordinator is unavailable."
+            },
+            onCancelModelDownload: { [weak self] modelID in
+                self?.cancelModelDownload(modelID)
+            },
+            onGetDownloadProgress: { [weak self] in
+                self?.currentDownloadProgress()
             },
             onClose: { [weak self] in
-                self?.settingsWindow?.close()
+                self?.settingsWindow?.orderOut(nil)
             }
         )
 
@@ -165,6 +234,8 @@ final class AppCoordinator: ObservableObject {
             )
             window.center()
             window.title = "DictateMD Settings"
+            // Keep one reusable settings window instance so menu actions can always re-open it.
+            window.isReleasedWhenClosed = false
             settingsWindow = window
         }
 
@@ -202,22 +273,140 @@ final class AppCoordinator: ObservableObject {
         NSWorkspace.shared.open(url)
     }
 
-    private func applySettings(_ updated: AppSettings) -> String? {
+    private func applySettings(_ updated: AppSettings) -> [String] {
         do {
             try settingsStore.save(updated)
             settings = updated
             outputSink.pasteMode = updated.pasteMode
-            transcriptionEngine = try TranscriptionEngineFactory.make(dotenvPath: settingsStore.dotEnvPath)
+            _ = refreshModelCatalog()
+            transcriptionEngine = try TranscriptionEngineFactory.make(
+                dotenvPath: settingsStore.dotEnvPath,
+                runtimeOverrides: makeRuntimeSTTOverrides(for: settings)
+            )
             stateController.updateTranscriptionEngine(transcriptionEngine)
+            stateController.updateRunLoggingContext(makeRunLoggingContext(for: updated))
             hotkeyError = nil
-            return nil
+            return TranscriptionEngineFactory.validateConfiguration(
+                dotenvPath: settingsStore.dotEnvPath,
+                runtimeOverrides: makeRuntimeSTTOverrides(for: updated)
+            )
         } catch {
             let message = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
             let normalized = message.isEmpty ? "Failed to apply settings." : message
             stateController.transitionToError(normalized)
             hotkeyError = normalized
-            return normalized
+            return [normalized]
         }
+    }
+
+    private func testConfiguration(_ updated: AppSettings) -> [String] {
+        TranscriptionEngineFactory.validateConfiguration(
+            dotenvPath: settingsStore.dotEnvPath,
+            runtimeOverrides: makeRuntimeSTTOverrides(for: updated)
+        )
+    }
+
+    private func makeRunLoggingContext(for settings: AppSettings) -> RunLoggingContext {
+        let selectedModelID = settings.selectedModelID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let selected = selectedModelID.isEmpty ? nil : selectedModelID
+        let cacheHit = (try? modelManager.localModelPath(for: selected ?? "")) != nil
+        return RunLoggingContext(
+            enabled: settings.artifactLoggingEnabled,
+            configSnapshot: settings.runLoggingConfigSnapshot,
+            pipelineMode: settings.pipelineMode,
+            selectedModelID: selected,
+            downloadDurationMs: selected.flatMap { modelManager.lastDownloadDurationMs(for: $0) },
+            cacheHit: cacheHit,
+            modelUnloadDelaySeconds: settings.modelUnloadTimeout.delaySeconds
+        )
+    }
+
+    private func refreshModelCatalog() -> [ModelCatalogEntry] {
+        do {
+            let items = try modelManager.listModels()
+            modelCatalog = items
+            showOnboarding = !items.contains(where: { $0.isDownloaded })
+            return items
+        } catch {
+            modelCatalog = []
+            showOnboarding = true
+            return []
+        }
+    }
+
+    private func downloadRecommendedModel() async -> String {
+        do {
+            let recommended = try modelManager.recommendedModelID()
+            return await downloadModel(recommended)
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func downloadModel(_ modelID: String) async -> String {
+        do {
+            try await modelManager.downloadModel(id: modelID) { [weak self] progress in
+                Task { @MainActor in
+                    self?.modelDownloadProgress = progress
+                }
+            }
+
+            try? modelManager.setCurrentModel(id: modelID)
+            settings.selectedModelID = modelID
+            if settings.sttEngineDefault == .defaultEngine {
+                settings.sttEngineDefault = .sherpaOnnxParakeet
+            }
+            try settingsStore.save(settings)
+            _ = refreshModelCatalog()
+            stateController.updateRunLoggingContext(makeRunLoggingContext(for: settings))
+            modelDownloadProgress = nil
+            return "Model downloaded and selected: \(modelID)"
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func deleteModel(_ modelID: String) -> String {
+        do {
+            try modelManager.deleteModel(id: modelID)
+            if settings.selectedModelID == modelID {
+                settings.selectedModelID = ""
+                try settingsStore.save(settings)
+            }
+            _ = refreshModelCatalog()
+            return "Model deleted: \(modelID)"
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func selectModel(_ modelID: String) -> String {
+        do {
+            try modelManager.setCurrentModel(id: modelID)
+            settings.selectedModelID = modelID
+            try settingsStore.save(settings)
+            stateController.updateRunLoggingContext(makeRunLoggingContext(for: settings))
+            return "Selected model: \(modelID)"
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func cancelModelDownload(_ modelID: String) {
+        modelManager.cancelDownload(id: modelID)
+    }
+
+    private func currentDownloadProgress() -> ModelDownloadProgress? {
+        modelDownloadProgress
+    }
+
+    private func makeRuntimeSTTOverrides(for settings: AppSettings) -> [String: String] {
+        let selectedModelID = settings.selectedModelID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let selected = selectedModelID.isEmpty ? nil : selectedModelID
+        let resolvedSherpaPath = settings.sherpaOnnxModelPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? (selected.flatMap { try? modelManager.localModelPath(for: $0) } ?? nil)
+            : settings.sherpaOnnxModelPath
+        return settings.runtimeSTTOverrides(resolvedSherpaModelPath: resolvedSherpaPath)
     }
 }
 

@@ -15,16 +15,24 @@ enum TranscriptionEngineFactoryError: Error, LocalizedError {
 }
 
 enum TranscriptionEngineFactory {
+    private static let engineDefaultKey = "STT_ENGINE_DEFAULT"
+
     static func make(
         engineOverride: TranscriptionEngineType? = nil,
         environment: [String: String] = ProcessInfo.processInfo.environment,
-        dotenvPath: URL? = nil
+        dotenvPath: URL? = nil,
+        runtimeOverrides: [String: String] = [:]
     ) throws -> TranscriptionEngine {
         let dotenv = parseDotEnv(dotenvPath: dotenvPath)
-        let resolvedEnvironment = mergeEnvironment(dotenv: dotenv, process: environment)
+        let resolvedEnvironment = mergeEnvironment(
+            dotenv: dotenv,
+            process: environment,
+            runtimeOverrides: runtimeOverrides
+        )
 
         let engineType = try resolveEngineType(
             override: engineOverride,
+            runtimeOverrides: runtimeOverrides,
             dotenv: dotenv,
             process: environment
         )
@@ -37,8 +45,29 @@ enum TranscriptionEngineFactory {
         }
     }
 
+    static func validateConfiguration(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        dotenvPath: URL? = nil,
+        runtimeOverrides: [String: String] = [:]
+    ) -> [String] {
+        do {
+            let engine = try make(
+                environment: environment,
+                dotenvPath: dotenvPath,
+                runtimeOverrides: runtimeOverrides
+            )
+            if let validating = engine as? TranscriptionConfigurationValidating {
+                return validating.validateConfiguration()
+            }
+            return []
+        } catch {
+            return [error.localizedDescription]
+        }
+    }
+
     private static func resolveEngineType(
         override: TranscriptionEngineType?,
+        runtimeOverrides: [String: String],
         dotenv: [String: String],
         process: [String: String]
     ) throws -> TranscriptionEngineType {
@@ -46,14 +75,21 @@ enum TranscriptionEngineFactory {
             return override
         }
 
-        if let dotenvValue = dotenv["STT_ENGINE_DEFAULT"] {
+        if let runtimeValue = runtimeOverrides[engineDefaultKey] {
+            if let type = TranscriptionEngineType(configValue: runtimeValue) {
+                return type
+            }
+            throw TranscriptionEngineFactoryError.unsupportedEngine(value: runtimeValue, source: "runtime overrides")
+        }
+
+        if let dotenvValue = dotenv[engineDefaultKey] {
             if let type = TranscriptionEngineType(configValue: dotenvValue) {
                 return type
             }
             throw TranscriptionEngineFactoryError.unsupportedEngine(value: dotenvValue, source: ".env")
         }
 
-        if let processValue = process["STT_ENGINE_DEFAULT"] {
+        if let processValue = process[engineDefaultKey] {
             if let type = TranscriptionEngineType(configValue: processValue) {
                 return type
             }
@@ -63,9 +99,16 @@ enum TranscriptionEngineFactory {
         return .defaultEngine
     }
 
-    private static func mergeEnvironment(dotenv: [String: String], process: [String: String]) -> [String: String] {
+    private static func mergeEnvironment(
+        dotenv: [String: String],
+        process: [String: String],
+        runtimeOverrides: [String: String]
+    ) -> [String: String] {
         var merged = process
         for (key, value) in dotenv {
+            merged[key] = value
+        }
+        for (key, value) in runtimeOverrides {
             merged[key] = value
         }
         return merged
