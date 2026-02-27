@@ -147,7 +147,6 @@ final class SherpaOnnxEngine: TranscriptionEngine, TranscriptionDiagnosticsProvi
                 "--encoder=\(encoder)",
                 "--decoder=\(decoder)",
                 "--joiner=\(joiner)",
-                "--model-type=transducer",
                 audioPath,
             ]
         }
