@@ -105,6 +105,20 @@ final class DSPySubprocessFormatter: FormatterEngine, FormatterDiagnosticsProvid
             )
         )
 
+        let repoVenvPython = repoRoot
+            .appendingPathComponent(".venv", isDirectory: true)
+            .appendingPathComponent("bin", isDirectory: true)
+            .appendingPathComponent("python")
+            .path
+        commands.append(
+            CommandSpec(
+                executable: repoVenvPython,
+                arguments: ["-m", "stmd"],
+                workingDirectory: repoRoot,
+                additionalEnvironment: ["PYTHONPATH": repoRoot.path]
+            )
+        )
+
         commands.append(
             CommandSpec(
                 executable: "python3",
@@ -329,14 +343,23 @@ final class DSPySubprocessFormatter: FormatterEngine, FormatterDiagnosticsProvid
     }
 
     private func resolveExecutablePath(namedOrPathed value: String) -> String? {
+        let fileManager = FileManager.default
+
         if value.contains("/") {
-            return FileManager.default.isExecutableFile(atPath: value) ? value : nil
+            return fileManager.isExecutableFile(atPath: value) ? value : nil
         }
 
         let pathValue = environment["PATH"] ?? ""
         for component in pathValue.split(separator: ":") {
             let candidate = String(component) + "/" + value
-            if FileManager.default.isExecutableFile(atPath: candidate) {
+            if fileManager.isExecutableFile(atPath: candidate) {
+                return candidate
+            }
+        }
+
+        for component in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"] {
+            let candidate = component + "/" + value
+            if fileManager.isExecutableFile(atPath: candidate) {
                 return candidate
             }
         }
