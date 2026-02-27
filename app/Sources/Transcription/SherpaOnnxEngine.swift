@@ -65,7 +65,15 @@ final class SherpaOnnxEngine: TranscriptionEngine, TranscriptionDiagnosticsProvi
             throw TranscriptionError.runtimeFailure(exitCode: result.exitCode, details: details)
         }
 
-        let transcript = try TranscriptionCLIShared.parseTranscript(from: result.stdout)
+        let transcript: String
+        if let parsed = try? TranscriptionCLIShared.parseTranscript(from: result.stdout) {
+            transcript = parsed
+        } else if let parsed = try? TranscriptionCLIShared.parseTranscript(from: result.stderr) {
+            transcript = parsed
+        } else {
+            throw TranscriptionError.malformedOutput
+        }
+
         lastDiagnostics = TranscriptionRunDiagnostics(
             engineIdentifier: TranscriptionEngineType.sherpaOnnxParakeet.rawValue,
             executablePath: result.executablePath,

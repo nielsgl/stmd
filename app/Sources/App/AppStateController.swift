@@ -268,6 +268,16 @@ final class AppStateController: ObservableObject {
                 transcriptArtifact["transcript"] = transcript
             } catch let transcriptionError as TranscriptionError {
                 guard !Task.isCancelled else { return }
+                if let diagnostics = (transcriptionEngine as? TranscriptionDiagnosticsProviding)?.lastDiagnostics {
+                    metrics["transcription_duration_ms"] = diagnostics.durationMs
+                    transcriptArtifact["engine"] = diagnostics.engineIdentifier
+                    transcriptArtifact["executable_path"] = diagnostics.executablePath ?? ""
+                    transcriptArtifact["arguments"] = diagnostics.arguments
+                    transcriptArtifact["stdout"] = diagnostics.rawStdout
+                    transcriptArtifact["stderr"] = diagnostics.rawStderr
+                    transcriptArtifact["duration_ms"] = diagnostics.durationMs
+                    transcriptArtifact["transcript_preview"] = diagnostics.transcriptPreview
+                }
                 transcriptArtifact["error"] = transcriptionError.localizedDescription
                 metrics["status"] = "transcription_error"
                 metrics["completed_at"] = isoFormatter.string(from: Date())
@@ -282,6 +292,16 @@ final class AppStateController: ObservableObject {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
+                if let diagnostics = (transcriptionEngine as? TranscriptionDiagnosticsProviding)?.lastDiagnostics {
+                    metrics["transcription_duration_ms"] = diagnostics.durationMs
+                    transcriptArtifact["engine"] = diagnostics.engineIdentifier
+                    transcriptArtifact["executable_path"] = diagnostics.executablePath ?? ""
+                    transcriptArtifact["arguments"] = diagnostics.arguments
+                    transcriptArtifact["stdout"] = diagnostics.rawStdout
+                    transcriptArtifact["stderr"] = diagnostics.rawStderr
+                    transcriptArtifact["duration_ms"] = diagnostics.durationMs
+                    transcriptArtifact["transcript_preview"] = diagnostics.transcriptPreview
+                }
                 transcriptArtifact["error"] = error.localizedDescription
                 metrics["status"] = "transcription_error"
                 metrics["completed_at"] = isoFormatter.string(from: Date())
