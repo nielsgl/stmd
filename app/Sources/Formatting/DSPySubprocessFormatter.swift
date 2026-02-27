@@ -5,6 +5,7 @@ final class DSPySubprocessFormatter: FormatterEngine, FormatterDiagnosticsProvid
         let executable: String
         let arguments: [String]
         let workingDirectory: URL
+        let additionalEnvironment: [String: String]
     }
 
     private struct FormatterResponse {
@@ -18,6 +19,7 @@ final class DSPySubprocessFormatter: FormatterEngine, FormatterDiagnosticsProvid
     }
 
     private static let defaultTimeoutSeconds = 30
+    private static let sourceFilePath = #filePath
 
     private let environment: [String: String]
     private let timeoutSeconds: Int
@@ -88,7 +90,8 @@ final class DSPySubprocessFormatter: FormatterEngine, FormatterDiagnosticsProvid
                 CommandSpec(
                     executable: parsed.executable,
                     arguments: parsed.arguments,
-                    workingDirectory: repoRoot
+                    workingDirectory: repoRoot,
+                    additionalEnvironment: [:]
                 )
             )
         }
@@ -96,8 +99,9 @@ final class DSPySubprocessFormatter: FormatterEngine, FormatterDiagnosticsProvid
         commands.append(
             CommandSpec(
                 executable: "uv",
-                arguments: ["run", "stmd"],
-                workingDirectory: repoRoot
+                arguments: ["run", "--project", repoRoot.path, "stmd"],
+                workingDirectory: repoRoot,
+                additionalEnvironment: [:]
             )
         )
 
@@ -105,7 +109,8 @@ final class DSPySubprocessFormatter: FormatterEngine, FormatterDiagnosticsProvid
             CommandSpec(
                 executable: "python3",
                 arguments: ["-m", "stmd"],
-                workingDirectory: repoRoot
+                workingDirectory: repoRoot,
+                additionalEnvironment: ["PYTHONPATH": repoRoot.path]
             )
         )
 
@@ -118,7 +123,42 @@ final class DSPySubprocessFormatter: FormatterEngine, FormatterDiagnosticsProvid
             return URL(fileURLWithPath: configured, isDirectory: true)
         }
 
-        return URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+        let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+        if let discovered = findRepoRoot(startingAt: cwd) {
+            return discovered
+        }
+
+        let sourceRoot = URL(fileURLWithPath: Self.sourceFilePath)
+            .deletingLastPathComponent() // Formatting
+            .deletingLastPathComponent() // Sources
+            .deletingLastPathComponent() // app
+            .deletingLastPathComponent() // repo root
+        if let discovered = findRepoRoot(startingAt: sourceRoot) {
+            return discovered
+        }
+
+        return sourceRoot
+    }
+
+    private func findRepoRoot(startingAt start: URL) -> URL? {
+        let fileManager = FileManager.default
+        var current = start
+
+        for _ in 0..<10 {
+            let pyprojectPath = current.appendingPathComponent("pyproject.toml").path
+            let packagePath = current.appendingPathComponent("stmd", isDirectory: true).path
+            if fileManager.fileExists(atPath: pyprojectPath), fileManager.fileExists(atPath: packagePath) {
+                return current
+            }
+
+            let parent = current.deletingLastPathComponent()
+            if parent.path == current.path {
+                break
+            }
+            current = parent
+        }
+
+        return nil
     }
 
     private func parseCommandLine(_ command: String) -> (executable: String, arguments: [String])? {
@@ -162,6 +202,16 @@ final class DSPySubprocessFormatter: FormatterEngine, FormatterDiagnosticsProvid
 
         var processEnvironment = environment
         processEnvironment["PATH"] = environment["PATH"]
+        for (key, value) in command.additionalEnvironment {
+            if key == "PYTHONPATH",
+               let existing = processEnvironment[key],
+               !existing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            {
+                processEnvironment[key] = "\(value):\(existing)"
+            } else {
+                processEnvironment[key] = value
+            }
+        }
         process.environment = processEnvironment
 
         let stdinPipe = Pipe()
