@@ -2,6 +2,7 @@ from dataclasses import asdict, dataclass
 import os
 from pathlib import Path
 import time
+from typing import Any
 
 from pyannote.audio import Pipeline
 import torch
@@ -54,11 +55,31 @@ def _bounded_detail(text: str, max_chars: int = 280) -> str:
     return f"{compact[:max_chars]}..."
 
 
+def _resolve_annotation(output: Any) -> Any:
+    if hasattr(output, "itertracks"):
+        return output
+
+    speaker_diarization = getattr(output, "speaker_diarization", None)
+    if speaker_diarization is not None and hasattr(speaker_diarization, "itertracks"):
+        return speaker_diarization
+
+    if isinstance(output, dict):
+        candidate = output.get("speaker_diarization")
+        if candidate is not None and hasattr(candidate, "itertracks"):
+            return candidate
+
+    raise DiarizationFailure(
+        code="runtime-failure",
+        message="diarization output shape is unsupported",
+        detail=f"type={type(output).__name__}",
+    )
+
+
 def run_diarization(
     audio_path: str,
     model_id: str = DEFAULT_DIARIZATION_MODEL,
     environment: dict[str, str] | None = None,
-) -> tuple[DiarizationResult, object]:
+) -> tuple[DiarizationResult, Any]:
     env = dict(os.environ if environment is None else environment)
     token = (env.get("HF_TOKEN") or "").strip()
     if not token:
@@ -88,8 +109,11 @@ def run_diarization(
         ) from exc
 
     try:
-        diarization = pipeline(str(audio))
+        raw_output = pipeline(str(audio))
+        diarization = _resolve_annotation(raw_output)
     except Exception as exc:
+        if isinstance(exc, DiarizationFailure):
+            raise
         raise DiarizationFailure(
             code="runtime-failure",
             message="diarization inference failed",
