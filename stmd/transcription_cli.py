@@ -159,9 +159,29 @@ def _build_segments_from_sherpa_payload(payload: dict[str, object]) -> list[Tran
 
     def _as_token(value: object) -> str | None:
         if isinstance(value, str):
-            normalized = value.strip()
-            return normalized if normalized else None
+            return value if value.strip() else None
         return None
+
+    def _normalize_text(text: str) -> str:
+        output = " ".join(text.split())
+        punctuation_no_space_before = [",", ".", "!", "?", ";", ":", "%", ")", "]", "}"]
+        punctuation_no_space_after = ["(", "[", "{", "$", "#"]
+
+        for token in punctuation_no_space_before:
+            output = output.replace(f" {token}", token)
+        for token in punctuation_no_space_after:
+            output = output.replace(f"{token} ", token)
+
+        # common contraction fixes
+        output = output.replace(" ' ", "'")
+        output = output.replace(" n ' t", "n't")
+        output = output.replace(" 's", "'s")
+        output = output.replace(" 're", "'re")
+        output = output.replace(" 've", "'ve")
+        output = output.replace(" 'll", "'ll")
+        output = output.replace(" 'd", "'d")
+        output = output.replace(" 'm", "'m")
+        return output.strip()
 
     word_items: list[tuple[float, str]] = []
     for ts_raw, token_raw in zip(timestamps_raw, tokens_raw, strict=False):
@@ -182,8 +202,7 @@ def _build_segments_from_sherpa_payload(payload: dict[str, object]) -> list[Tran
 
     def _flush(end_time: float) -> None:
         nonlocal current_tokens, current_start
-        text = " ".join(current_tokens).strip()
-        text = " ".join(text.split())
+        text = _normalize_text("".join(current_tokens))
         if not text:
             current_tokens = []
             return
