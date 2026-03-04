@@ -1,0 +1,302 @@
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import time
+
+
+@dataclass(frozen=True)
+class TranscriptionResult:
+    engine: str
+    audio_path: str
+    transcript: str
+    duration_ms: int
+
+
+@dataclass(frozen=True)
+class TranscriptionFailure(Exception):
+    code: str
+    message: str
+    detail: str | None = None
+
+    def __str__(self) -> str:
+        if self.detail:
+            return f"{self.message} ({self.detail})"
+        return self.message
+
+
+def _resolve_executable(value: str | None, fallbacks: list[str]) -> str | None:
+    candidates: list[str] = []
+    if value:
+        normalized = value.strip()
+        if normalized:
+            candidates.append(normalized)
+    candidates.extend(fallbacks)
+
+    for candidate in candidates:
+        if "/" in candidate:
+            if os.access(candidate, os.X_OK):
+                return candidate
+            continue
+
+        resolved = shutil.which(candidate)
+        if resolved:
+            return resolved
+
+    for candidate in candidates:
+        if "/" in candidate:
+            continue
+        for prefix in ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"):
+            path = f"{prefix}/{candidate}"
+            if os.access(path, os.X_OK):
+                return path
+    return None
+
+
+def _parse_json_line(line: str) -> str | None:
+    normalized = line.strip()
+    if not normalized.startswith("{"):
+        return None
+    try:
+        payload = json.loads(normalized)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    for key in ("transcript", "text"):
+        value = payload.get(key)
+        if isinstance(value, str):
+            cleaned = value.strip()
+            if cleaned:
+                return cleaned
+    return None
+
+
+def _parse_transcript(stdout: str, stderr: str) -> str | None:
+    for payload in (stdout, stderr):
+        normalized = payload.strip()
+        if not normalized:
+            continue
+
+        whole = _parse_json_line(normalized)
+        if whole:
+            return whole
+
+        lines = [line.strip() for line in normalized.splitlines() if line.strip()]
+        for line in reversed(lines):
+            parsed = _parse_json_line(line)
+            if parsed:
+                return parsed
+
+        # If there are no JSON lines, use full stdout as plain transcript.
+        # Avoid using stderr plain text because it often contains command logs.
+        if payload is stdout and normalized:
+            return normalized
+
+    return None
+
+
+def _bounded_detail(text: str, max_chars: int = 280) -> str:
+    compact = " ".join(text.split())
+    if len(compact) <= max_chars:
+        return compact
+    return f"{compact[:max_chars]}..."
+
+
+def _run_subprocess(
+    executable: str,
+    args: list[str],
+    timeout_seconds: int,
+    env: dict[str, str],
+) -> tuple[int, str, str, int]:
+    started = time.perf_counter()
+    try:
+        completed = subprocess.run(  # noqa: S603
+            [executable, *args],
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+            env=env,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TranscriptionFailure(
+            code="timeout",
+            message=f"transcription process exceeded {timeout_seconds}s",
+            detail=_bounded_detail(str(exc)),
+        ) from exc
+    except OSError as exc:
+        raise TranscriptionFailure(
+            code="cli-missing",
+            message="configured transcription CLI was not found or is not executable",
+            detail=_bounded_detail(str(exc)),
+        ) from exc
+
+    duration_ms = int((time.perf_counter() - started) * 1000)
+    return completed.returncode, completed.stdout or "", completed.stderr or "", duration_ms
+
+
+def _resolve_model_path(environment: dict[str, str]) -> str:
+    for key in ("SHERPA_ONNX_MODEL_PATH", "PARAKEET_MODEL_PATH"):
+        value = environment.get(key, "").strip()
+        if value:
+            path = Path(value).expanduser()
+            if path.exists():
+                return str(path)
+
+    expected = (
+        environment.get("SHERPA_ONNX_MODEL_PATH")
+        or environment.get("PARAKEET_MODEL_PATH")
+        or "SHERPA_ONNX_MODEL_PATH"
+    )
+    raise TranscriptionFailure(
+        code="model-missing",
+        message="sherpa model path is not configured or does not exist",
+        detail=expected,
+    )
+
+
+def _find_prefixed_model(dir_path: Path, prefix: str) -> str | None:
+    for child in sorted(dir_path.iterdir(), key=lambda item: item.name.lower()):
+        if (
+            child.is_file()
+            and child.suffix.lower() == ".onnx"
+            and child.name.lower().startswith(prefix.lower())
+        ):
+            return str(child)
+    return None
+
+
+def _build_sherpa_args(model_path: str, audio_path: str) -> list[str]:
+    model = Path(model_path).expanduser()
+    if not model.exists():
+        raise TranscriptionFailure(
+            code="model-missing",
+            message="configured sherpa model path does not exist",
+            detail=model_path,
+        )
+
+    if model.is_file():
+        if model.suffix.lower() != ".onnx":
+            raise TranscriptionFailure(
+                code="model-missing",
+                message="single-file sherpa model must be .onnx",
+                detail=model_path,
+            )
+        return [f"--nemo-ctc-model={model}", audio_path]
+
+    tokens = model / "tokens.txt"
+    encoder = _find_prefixed_model(model, "encoder")
+    decoder = _find_prefixed_model(model, "decoder")
+    joiner = _find_prefixed_model(model, "joiner")
+    if tokens.exists() and encoder and decoder and joiner:
+        return [
+            f"--tokens={tokens}",
+            f"--encoder={encoder}",
+            f"--decoder={decoder}",
+            f"--joiner={joiner}",
+            audio_path,
+        ]
+
+    if tokens.exists():
+        for child in sorted(model.iterdir(), key=lambda item: item.name.lower()):
+            if child.is_file() and child.suffix.lower() == ".onnx":
+                return [f"--tokens={tokens}", f"--nemo-ctc-model={child}", audio_path]
+
+    raise TranscriptionFailure(
+        code="model-missing",
+        message="unable to derive sherpa model args from configured model path",
+        detail=model_path,
+    )
+
+
+def transcribe_audio(
+    audio_path: str,
+    engine: str = "sherpa",
+    timeout_seconds: int = 60,
+    environment: dict[str, str] | None = None,
+) -> TranscriptionResult:
+    env = dict(os.environ if environment is None else environment)
+    normalized_engine = engine.strip().lower()
+    audio = Path(audio_path).expanduser()
+    if not audio.exists() or not audio.is_file():
+        raise TranscriptionFailure(
+            code="audio-invalid",
+            message="audio file does not exist or is not a file",
+            detail=audio_path,
+        )
+
+    started = time.perf_counter()
+    if normalized_engine == "whisperkit":
+        executable = _resolve_executable(env.get("WHISPERKIT_CLI_PATH"), ["whisperkit-cli"])
+        if not executable:
+            raise TranscriptionFailure(
+                code="cli-missing",
+                message="whisperkit CLI not found",
+                detail="configure WHISPERKIT_CLI_PATH or install whisperkit-cli",
+            )
+        model = (env.get("WHISPERKIT_MODEL") or "").strip() or "large-v3"
+        args = ["transcribe", "--model", model, "--audio-path", str(audio)]
+        exit_code, stdout, stderr, duration_ms = _run_subprocess(
+            executable=executable,
+            args=args,
+            timeout_seconds=timeout_seconds,
+            env=env,
+        )
+    elif normalized_engine == "sherpa":
+        executable = _resolve_executable(
+            env.get("SHERPA_ONNX_CLI_PATH") or env.get("PARAKEET_CLI_PATH"),
+            ["sherpa-onnx-offline", "sherpa-onnx", "sherpa-onnx-offline-cli"],
+        )
+        if not executable:
+            raise TranscriptionFailure(
+                code="cli-missing",
+                message="sherpa CLI not found",
+                detail="configure SHERPA_ONNX_CLI_PATH or install sherpa-onnx binaries",
+            )
+        model_path = _resolve_model_path(env)
+        args = _build_sherpa_args(model_path=model_path, audio_path=str(audio))
+        exit_code, stdout, stderr, duration_ms = _run_subprocess(
+            executable=executable,
+            args=args,
+            timeout_seconds=timeout_seconds,
+            env=env,
+        )
+    else:
+        raise TranscriptionFailure(
+            code="runtime-failure",
+            message="unsupported transcription engine",
+            detail=f"supported engines: whisperkit, sherpa; got '{engine}'",
+        )
+
+    if exit_code != 0:
+        detail = _bounded_detail(stderr or stdout or f"exit code {exit_code}")
+        if "not found" in detail.lower():
+            code = "cli-missing"
+        elif "no such file" in detail.lower():
+            code = "model-missing"
+        else:
+            code = "runtime-failure"
+        raise TranscriptionFailure(
+            code=code,
+            message=f"transcription command failed with exit {exit_code}",
+            detail=detail,
+        )
+
+    transcript = _parse_transcript(stdout=stdout, stderr=stderr)
+    if not transcript:
+        raise TranscriptionFailure(
+            code="malformed-output",
+            message="transcription CLI output was empty or invalid",
+            detail=_bounded_detail(stderr or stdout or ""),
+        )
+
+    elapsed_ms = int((time.perf_counter() - started) * 1000)
+    return TranscriptionResult(
+        engine=normalized_engine,
+        audio_path=str(audio),
+        transcript=transcript,
+        duration_ms=max(duration_ms, elapsed_ms),
+    )
