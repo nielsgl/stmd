@@ -37,6 +37,11 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Emit JSON response object instead of human-readable sections.",
     )
+    parser.add_argument(
+        "--redact-meta",
+        action="store_true",
+        help="Redact sensitive/non-essential metadata fields in output.",
+    )
     return parser
 
 
@@ -65,13 +70,19 @@ def run(argv: list[str] | None = None) -> int:
         print(f"formatting failed: {exc}", file=sys.stderr)
         return 1
 
+    meta = {
+        "model": config.model,
+        "api_base": config.api_base,
+    }
+    if args.redact_meta:
+        meta = {
+            "model": config.model.split("/")[-1],
+        }
+
     payload = {
         "markdown": result.markdown,
         "debug_transcript": result.debug_transcript,
-        "meta": {
-            "model": config.model,
-            "api_base": config.api_base,
-        },
+        "meta": meta,
     }
 
     if args.json:
