@@ -13,6 +13,19 @@ class TranscriptionResult:
     audio_path: str
     transcript: str
     duration_ms: int
+    segments: list[TranscriptSegment]
+    has_timestamps: bool
+
+
+@dataclass(frozen=True)
+class TranscriptSegment:
+    id: int
+    start: float
+    end: float
+    duration: float
+    text: str
+    source: str
+    confidence: float | None = None
 
 
 @dataclass(frozen=True)
@@ -75,6 +88,37 @@ def _parse_json_line(line: str) -> str | None:
     return None
 
 
+def _parse_json_object_line(line: str) -> dict[str, object] | None:
+    normalized = line.strip()
+    if not normalized.startswith("{"):
+        return None
+    try:
+        payload = json.loads(normalized)
+    except json.JSONDecodeError:
+        return None
+    if isinstance(payload, dict):
+        return payload
+    return None
+
+
+def _extract_json_payload(stdout: str, stderr: str) -> dict[str, object] | None:
+    for payload in (stdout, stderr):
+        normalized = payload.strip()
+        if not normalized:
+            continue
+
+        whole = _parse_json_object_line(normalized)
+        if whole is not None:
+            return whole
+
+        lines = [line.strip() for line in normalized.splitlines() if line.strip()]
+        for line in reversed(lines):
+            parsed = _parse_json_object_line(line)
+            if parsed is not None:
+                return parsed
+    return None
+
+
 def _parse_transcript(stdout: str, stderr: str) -> str | None:
     for payload in (stdout, stderr):
         normalized = payload.strip()
@@ -97,6 +141,110 @@ def _parse_transcript(stdout: str, stderr: str) -> str | None:
             return normalized
 
     return None
+
+
+def _build_segments_from_sherpa_payload(payload: dict[str, object]) -> list[TranscriptSegment]:
+    timestamps_raw = payload.get("timestamps")
+    tokens_raw = payload.get("tokens")
+
+    if not isinstance(timestamps_raw, list) or not isinstance(tokens_raw, list):
+        return []
+    if len(timestamps_raw) != len(tokens_raw) or len(timestamps_raw) == 0:
+        return []
+
+    def _as_float(value: object) -> float | None:
+        if isinstance(value, (float, int)):
+            return float(value)
+        return None
+
+    def _as_token(value: object) -> str | None:
+        if isinstance(value, str):
+            normalized = value.strip()
+            return normalized if normalized else None
+        return None
+
+    word_items: list[tuple[float, str]] = []
+    for ts_raw, token_raw in zip(timestamps_raw, tokens_raw, strict=False):
+        ts = _as_float(ts_raw)
+        token = _as_token(token_raw)
+        if ts is None or token is None:
+            continue
+        word_items.append((ts, token))
+
+    if not word_items:
+        return []
+
+    segments: list[TranscriptSegment] = []
+    current_tokens: list[str] = []
+    current_start = word_items[0][0]
+    previous_ts = word_items[0][0]
+    punctuation_endings = (".", "!", "?", ";", ":")
+
+    def _flush(end_time: float) -> None:
+        nonlocal current_tokens, current_start
+        text = " ".join(current_tokens).strip()
+        text = " ".join(text.split())
+        if not text:
+            current_tokens = []
+            return
+        start = round(float(current_start), 3)
+        end = round(float(max(end_time, start)), 3)
+        duration = round(max(0.0, end - start), 3)
+        if duration <= 0.0:
+            duration = 0.001
+        segments.append(
+            TranscriptSegment(
+                id=len(segments),
+                start=start,
+                end=end,
+                duration=duration,
+                text=text,
+                source="sherpa",
+                confidence=None,
+            )
+        )
+        current_tokens = []
+
+    for index, (ts, token) in enumerate(word_items):
+        if index > 0 and not current_tokens:
+            current_start = ts
+
+        if index > 0:
+            silence_gap = ts - previous_ts
+            if silence_gap >= 0.85 and current_tokens:
+                _flush(previous_ts)
+                current_start = ts
+
+        current_tokens.append(token)
+        previous_ts = ts
+
+        should_end = token.endswith(punctuation_endings)
+        if should_end and len(current_tokens) >= 2:
+            _flush(ts)
+            current_start = ts
+
+    if current_tokens:
+        _flush(previous_ts)
+
+    if not segments:
+        transcript = str(payload.get("text") or "").strip()
+        if transcript:
+            start = round(float(word_items[0][0]), 3)
+            end = round(float(word_items[-1][0]), 3)
+            duration = round(max(0.001, end - start), 3)
+            segments = [
+                TranscriptSegment(
+                    id=0,
+                    start=start,
+                    end=end,
+                    duration=duration,
+                    text=transcript,
+                    source="sherpa",
+                    confidence=None,
+                )
+            ]
+
+    return segments
 
 
 def _bounded_detail(text: str, max_chars: int = 280) -> str:
@@ -313,6 +461,7 @@ def transcribe_audio(
             detail=detail,
         )
 
+    parsed_payload = _extract_json_payload(stdout=stdout, stderr=stderr)
     transcript = _parse_transcript(stdout=stdout, stderr=stderr)
     if not transcript:
         raise TranscriptionFailure(
@@ -321,10 +470,16 @@ def transcribe_audio(
             detail=_bounded_detail(stderr or stdout or ""),
         )
 
+    segments: list[TranscriptSegment] = []
+    if normalized_engine == "sherpa" and parsed_payload is not None:
+        segments = _build_segments_from_sherpa_payload(parsed_payload)
+
     elapsed_ms = int((time.perf_counter() - started) * 1000)
     return TranscriptionResult(
         engine=normalized_engine,
         audio_path=str(audio),
         transcript=transcript,
         duration_ms=max(duration_ms, elapsed_ms),
+        segments=segments,
+        has_timestamps=len(segments) > 0,
     )

@@ -30,6 +30,11 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Emit JSON payload instead of raw transcript text.",
     )
+    parser.add_argument(
+        "--include-segments",
+        action="store_true",
+        help="Include timestamped transcript segments in JSON output when available.",
+    )
     return parser
 
 
@@ -72,19 +77,28 @@ def run(argv: list[str] | None = None) -> int:
         return 1
 
     if args.json:
-        print(
-            json.dumps(
+        payload: dict[str, object] = {
+            "ok": True,
+            "engine": result.engine,
+            "audio_path": result.audio_path,
+            "transcript": result.transcript,
+            "duration_ms": result.duration_ms,
+            "has_timestamps": result.has_timestamps,
+        }
+        if args.include_segments:
+            payload["segments"] = [
                 {
-                    "ok": True,
-                    "engine": result.engine,
-                    "audio_path": result.audio_path,
-                    "transcript": result.transcript,
-                    "duration_ms": result.duration_ms,
-                },
-                separators=(",", ":"),
-                ensure_ascii=False,
-            )
-        )
+                    "id": segment.id,
+                    "start": segment.start,
+                    "end": segment.end,
+                    "duration": segment.duration,
+                    "text": segment.text,
+                    "source": segment.source,
+                    "confidence": segment.confidence,
+                }
+                for segment in result.segments
+            ]
+        print(json.dumps(payload, separators=(",", ":"), ensure_ascii=False))
     else:
         print(result.transcript)
     return 0

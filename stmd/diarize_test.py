@@ -3,7 +3,11 @@ import json
 from pathlib import Path
 import sys
 
+from dotenv import load_dotenv
+
 from .diarization import DEFAULT_DIARIZATION_MODEL, DiarizationFailure, run_diarization
+
+load_dotenv()
 
 
 def _build_parser() -> argparse.ArgumentParser:

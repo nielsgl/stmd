@@ -26,6 +26,7 @@ stmd = "stmd:main"
 stmd-format-test = "stmd.format_test:main"
 stmd-transcribe-test = "stmd.transcribe_test:main"
 stmd-diarize-test = "stmd.diarize_test:main"
+stmd-attributed-transcript-test = "stmd.attributed_transcript_test:main"
 
 [build-system]
 requires = ["uv_build>=0.10.4,<0.11.0"]

@@ -19,6 +19,16 @@ class DiarizationSegment:
 
 
 @dataclass(frozen=True)
+class SpeakerTurn:
+    id: int
+    start: float
+    end: float
+    duration: float
+    speaker: str
+    source: str
+
+
+@dataclass(frozen=True)
 class DiarizationResult:
     audio_path: str
     model_id: str
@@ -147,3 +157,39 @@ def run_diarization(
         duration_ms=duration_ms,
     )
     return result, diarization
+
+
+def extract_speaker_turns(diarization_output: Any, source: str = "pyannote") -> list[SpeakerTurn]:
+    annotation = _resolve_annotation(diarization_output)
+    turns: list[SpeakerTurn] = []
+    for segment, _, speaker in annotation.itertracks(yield_label=True):
+        start = round(float(segment.start), 3)
+        end = round(float(segment.end), 3)
+        duration = round(max(0.0, end - start), 3)
+        if duration <= 0.0:
+            continue
+        label = str(speaker)
+        if not label.startswith("SPEAKER_"):
+            normalized = label.upper()
+            if normalized.startswith("SPEAKER_"):
+                label = normalized
+            elif normalized.replace("_", "").isdigit():
+                label = f"SPEAKER_{int(normalized.replace('_', '')):02d}"
+            else:
+                numeric = "".join(ch for ch in normalized if ch.isdigit())
+                if numeric:
+                    label = f"SPEAKER_{int(numeric):02d}"
+                else:
+                    label = f"SPEAKER_{len(turns):02d}"
+        turns.append(
+            SpeakerTurn(
+                id=len(turns),
+                start=start,
+                end=end,
+                duration=duration,
+                speaker=label,
+                source=source,
+            )
+        )
+    turns.sort(key=lambda turn: (turn.start, turn.end, turn.id))
+    return turns
