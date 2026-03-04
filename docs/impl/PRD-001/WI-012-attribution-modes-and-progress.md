@@ -1,0 +1,81 @@
+# WI-012 Attribution Modes And Progress
+
+## Status
+Planned
+
+## Objective
+Add deterministic attribution mode controls and operator-facing progress telemetry for `stmd-attributed-transcript-test` so long-running runs are observable and mode behavior is explicit.
+
+## In scope
+- Add CLI flag `--attribution-mode segment|word` with `segment` as default.
+- Add progress mode controls via `--progress auto|plain|off`.
+- Add stage telemetry in JSON outputs (stage names and timings).
+- Add schema versioning fields in attributed output artifacts.
+- Define deterministic fallback when `word` mode prerequisites are unavailable.
+
+## Out of scope
+- Any app runtime integration.
+- New diarization/STT engines.
+- UI visualization beyond CLI output.
+- Changing immutable raw artifact generation.
+
+## Dependencies
+- WI-011
+
+## Public interfaces and contracts
+- CLI contract:
+  - `uv run stmd-attributed-transcript-test --audio <path> --out-dir <dir> [--attribution-mode segment|word] [--progress auto|plain|off] [--json]`
+- Defaults:
+  - `--attribution-mode segment`
+  - `--progress auto`
+- JSON schema additions (required):
+  - `schema_version` (semver-like string, e.g. `1.1.0`)
+  - `attribution_mode` (`segment` or `word`)
+  - `stage_timings_ms` object with `transcription`, `diarization`, `attribution`, `render`, `total`
+- Fallback contract:
+  - If `word` mode is requested but timestamp/word-token prerequisites are missing, behavior is deterministic:
+    - return structured error `timestamps-missing` when strict mode is enabled in this WI, or
+    - fallback to `segment` mode with explicit marker `fallback_applied=true` and `fallback_reason`.
+  - No silent fallback.
+
+## Implementation outline
+- Add attribution mode parser and validation in CLI argument handling.
+- Add progress renderer abstraction with three modes:
+  - `auto`: rich progress when TTY, otherwise plain.
+  - `plain`: text stage events and percentages.
+  - `off`: no progress emission.
+- Add stage lifecycle instrumentation across pipeline phases.
+- Extend result models with schema version + mode + timing payloads.
+- Add deterministic fallback/error path for unsupported `word` mode data.
+- Keep existing WI-011 outputs backward-compatible where possible; if changed, version schema and document migration.
+
+## Validation
+- `--help` documents new flags and defaults.
+- Determinism checks:
+  - same input + same mode => stable speaker assignments and artifact content.
+- Mode checks:
+  - `segment` output remains baseline-compatible.
+  - `word` with sufficient data produces attributed output.
+  - `word` without prerequisites triggers documented fallback/error behavior.
+- Progress checks:
+  - `auto` uses rich in TTY, plain in non-TTY.
+  - `plain` always emits stage updates.
+  - `off` emits no progress lines.
+- Schema checks:
+  - artifacts contain `schema_version`, `attribution_mode`, and `stage_timings_ms`.
+
+## Risks and mitigations
+- Risk: Progress noise obscures parseable output.
+  - Mitigation: keep JSON output on stdout deterministic; send progress to stderr.
+- Risk: Word mode quality regressions due to sparse timestamps.
+  - Mitigation: strict threshold + deterministic fallback + explicit reason codes.
+- Risk: Schema drift across WIs.
+  - Mitigation: version every schema-affecting change and enforce docs contract sync.
+
+## Ship gate checklist
+- [ ] New flags implemented and documented in CLI help.
+- [ ] `schema_version` present in emitted JSON artifacts.
+- [ ] `attribution_mode` and `stage_timings_ms` validated in sample outputs.
+- [ ] Deterministic fallback/error for unsupported `word` mode validated.
+- [ ] Progress mode behavior verified for `auto`, `plain`, and `off`.
+- [ ] No app runtime code or non-doc scope introduced by this WI.

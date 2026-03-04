@@ -17,3 +17,8 @@ This file is the runtime status source of truth for PRD/WI execution.
 | 8 | WI-009 | macOS UI automation and end-to-end validation harness | Planned | WI-008 | tbd | tbd | unassigned |
 | 9 | WI-010 | CLI audio transcription + pyannote diarization experiments | Done | WI-008 | main | n/a | codex (claim-state=closed; plan-gate=approved; ship-gate=approved) |
 | 10 | WI-011 | Speaker-attributed transcript merge pipeline (CLI) | Done | WI-010 | main | n/a | codex (claim-state=closed; plan-gate=approved; ship-gate=approved) |
+| 11 | WI-012 | Attribution modes and progress telemetry | Planned | WI-011 | tbd | tbd | unassigned |
+| 12 | WI-013 | Device flags and benchmarking | Planned | WI-012 | tbd | tbd | unassigned |
+| 13 | WI-014 | Speaker map and snippets | Planned | WI-013 | tbd | tbd | unassigned |
+| 14 | WI-015 | Meeting extraction with evidence | Planned | WI-014 | tbd | tbd | unassigned |
+| 15 | WI-016 | Quality harness and long-meeting reliability | Planned | WI-015 | tbd | tbd | unassigned |

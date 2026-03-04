@@ -12,6 +12,7 @@ Each WI file should include and keep updated:
 - `## In scope`
 - `## Out of scope`
 - `## Dependencies`
+- `## Public interfaces and contracts`
 - `## Implementation outline`
 - `## Validation`
 - `## Risks and mitigations`
@@ -20,6 +21,7 @@ Each WI file should include and keep updated:
 ## Contract Consistency Rule
 - WI contracts must match the canonical contracts defined in `docs/prd/PRD-001-dictatemd-mvp.md`.
 - If a WI introduces a contract detail, the PRD must be updated in the same change set.
+- Schema-bearing artifact changes must declare/update `schema_version` and migration impact.
 
 ## Gate Checkpoints
 - Plan Gate:
@@ -39,6 +41,12 @@ Each WI file should include and keep updated:
 - Contract evidence:
   - audio format conformance (`16kHz`, `mono`, `PCM16 WAV`).
   - subprocess error taxonomy handling documented per WI.
+- Extraction evidence:
+  - extracted items must include segment/time citations.
+  - no-evidence outputs must use explicit `insufficient_evidence` handling.
+- Immutable artifact policy:
+  - canonical raw artifacts are never overwritten.
+  - post-processing outputs must be written as derived files.
 
 ## Update Expectations
 - Keep one WI `In Progress` per execution session.

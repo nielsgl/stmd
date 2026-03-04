@@ -55,6 +55,29 @@ python3 -m stmd
 
 ## Integration Contracts
 
+### Progress mode contract (post-MVP CLI expansion)
+- `--progress auto|off|plain`
+- `auto`: rich progress on TTY, plain progress on non-TTY.
+- `plain`: deterministic stage logs suitable for terminal capture.
+- `off`: suppress progress emissions.
+- Progress output must not mutate machine-readable JSON payloads.
+
+### Device contract (post-MVP CLI expansion)
+- `--device auto|cpu|mps`
+- `auto`: prefer MPS when available and healthy, otherwise CPU.
+- `cpu`: force CPU execution.
+- `mps`: request MPS explicitly; fallback behavior must be explicit and logged.
+
+### Benchmark contract (post-MVP CLI expansion)
+- `--benchmark-devices cpu,mps`
+- Benchmark runs must emit schema-versioned report artifacts.
+- Reports must record requested device, effective device, duration, and failure metadata per run.
+
+### Schema versioning contract
+- New or changed experiment artifacts must include `schema_version`.
+- Schema version bumps are required for backward-incompatible field changes.
+- Consumers must treat unknown schema versions as unsupported unless explicitly handled.
+
 ### Swift -> DSPy subprocess (JSONL)
 Request:
 ```json
@@ -198,6 +221,25 @@ Guardrail targets for MVP readiness (M3 Pro baseline):
 - WI-009 macOS UI automation and end-to-end validation harness
 - WI-010 CLI audio transcription + pyannote diarization experiments (app-decoupled)
 - WI-011 Speaker-attributed transcript merge pipeline (CLI, app-decoupled)
+- WI-012 Attribution modes and progress telemetry
+- WI-013 Device flags and benchmarking
+- WI-014 Speaker map and snippets
+- WI-015 Meeting extraction with evidence
+- WI-016 Quality harness and long-meeting reliability
+
+## Post-MVP Expansion Track: Meeting Intelligence
+- Attribution mode feature flags:
+  - default `segment`
+  - experimental `word`
+- Speaker naming workflow remains post-processing over canonical artifacts.
+- Meeting extraction adds structured outputs with mandatory evidence citations.
+- Progress observability and stage timing telemetry are required for long-running flows.
+- Device controls and benchmark workflows are required for CPU/MPS characterization.
+
+### Non-negotiable constraints
+- No dependency on `parakeet-diarized` code/runtime.
+- Extraction outputs are evidence-required (segment/time references per extracted item).
+- Canonical raw artifacts are immutable; derivative artifacts must be written as new files.
 
 ## Post-MVP Upgrade Paths
 - Replace subprocess STT engines with embedded runtime(s) where justified.
