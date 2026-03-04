@@ -37,8 +37,9 @@ def _resolve_executable(value: str | None, fallbacks: list[str]) -> str | None:
 
     for candidate in candidates:
         if "/" in candidate:
-            if os.access(candidate, os.X_OK):
-                return candidate
+            expanded = str(Path(candidate).expanduser())
+            if os.access(expanded, os.X_OK):
+                return expanded
             continue
 
         resolved = shutil.which(candidate)
@@ -146,6 +147,25 @@ def _resolve_model_path(environment: dict[str, str]) -> str:
             if path.exists():
                 return str(path)
 
+    app_models_root = Path.home() / "Library/Application Support/DictateMD/Models"
+    preferred = app_models_root / "parakeet-v3-int8"
+    if preferred.exists() and preferred.is_dir():
+        return str(preferred)
+
+    if app_models_root.exists() and app_models_root.is_dir():
+        candidates = sorted(
+            [entry for entry in app_models_root.iterdir() if entry.is_dir()],
+            key=lambda item: item.stat().st_mtime,
+            reverse=True,
+        )
+        for candidate in candidates:
+            tokens = candidate / "tokens.txt"
+            encoder = _find_prefixed_model(candidate, "encoder")
+            decoder = _find_prefixed_model(candidate, "decoder")
+            joiner = _find_prefixed_model(candidate, "joiner")
+            if tokens.exists() and encoder and decoder and joiner:
+                return str(candidate)
+
     expected = (
         environment.get("SHERPA_ONNX_MODEL_PATH")
         or environment.get("PARAKEET_MODEL_PATH")
@@ -246,9 +266,17 @@ def transcribe_audio(
             env=env,
         )
     elif normalized_engine == "sherpa":
+        app_runtime_bin = Path.home() / "Library/Application Support/DictateMD/SherpaRuntime/bin"
         executable = _resolve_executable(
             env.get("SHERPA_ONNX_CLI_PATH") or env.get("PARAKEET_CLI_PATH"),
-            ["sherpa-onnx-offline", "sherpa-onnx", "sherpa-onnx-offline-cli"],
+            [
+                str(app_runtime_bin / "sherpa-onnx-offline"),
+                str(app_runtime_bin / "sherpa-onnx"),
+                str(app_runtime_bin / "sherpa-onnx-offline-cli"),
+                "sherpa-onnx-offline",
+                "sherpa-onnx",
+                "sherpa-onnx-offline-cli",
+            ],
         )
         if not executable:
             raise TranscriptionFailure(
