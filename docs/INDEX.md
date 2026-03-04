@@ -7,4 +7,4 @@ Runtime status source of truth: `docs/STATUS.md`.
 
 | PRD ID | Title | Active | Priority | Linked WIs | Status Source | Owner |
 | --- | --- | --- | --- | --- | --- | --- |
-| PRD-001 | DictateMD MVP (Menu Bar Dictation to Markdown) | yes | P0 | WI-001, WI-002, WI-003, WI-007, WI-004, WI-005, WI-006, WI-008, WI-009 | docs/STATUS.md | tbd |
+| PRD-001 | DictateMD MVP (Menu Bar Dictation to Markdown) | yes | P0 | WI-001, WI-002, WI-003, WI-007, WI-004, WI-005, WI-006, WI-008, WI-009, WI-010 | docs/STATUS.md | tbd |

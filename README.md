@@ -25,6 +25,7 @@ Canonical planning docs:
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-006-polish-settings-and-hardening.md`
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-007-transcription-engine-pluggability.md`
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-008-settings-ui-and-runtime-config.md`
+- `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-010-cli-audio-transcription-and-pyannote-diarization.md`
 
 ## How to validate the project now
 Use document checks, app build checks, and formatter package checks.
@@ -45,6 +46,8 @@ xcodebuild -project app/DictateMD.xcodeproj -scheme DictateMD -configuration Deb
 uv sync
 uv run ruff check stmd
 uv run stmd-format-test --help
+uv run stmd-transcribe-test --help
+uv run stmd-diarize-test --help
 
 # 5) Read the PRD contract
 cat docs/prd/PRD-001-dictatemd-mvp.md
@@ -66,6 +69,11 @@ cat docs/prd/PRD-001-dictatemd-mvp.md
 - Run formatter CLI test:
   - `uv sync`
   - `uv run stmd-format-test --dictation "summarize this into markdown bullets"`
+- Run transcription CLI test (audio file input):
+  - `uv run stmd-transcribe-test --audio /absolute/path/to/sample.wav --engine sherpa --json`
+- Run diarization CLI test (audio file -> JSON + RTTM):
+  - `export HF_TOKEN=...`
+  - `uv run stmd-diarize-test --audio /absolute/path/to/sample.wav --out-dir /absolute/path/to/output --json`
 
 ## Formatter package docs
 Detailed formatter instructions live in:
