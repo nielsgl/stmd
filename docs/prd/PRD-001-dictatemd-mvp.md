@@ -197,6 +197,7 @@ Guardrail targets for MVP readiness (M3 Pro baseline):
 - WI-008 Settings UI/runtime config + Parakeet out-of-box (Phase 1)
 - WI-009 macOS UI automation and end-to-end validation harness
 - WI-010 CLI audio transcription + pyannote diarization experiments (app-decoupled)
+- WI-011 Speaker-attributed transcript merge pipeline (CLI, app-decoupled)
 
 ## Post-MVP Upgrade Paths
 - Replace subprocess STT engines with embedded runtime(s) where justified.
@@ -206,3 +207,4 @@ Guardrail targets for MVP readiness (M3 Pro baseline):
 - Move API key storage from `.env` to macOS Keychain.
 - Re-evaluate formatter lifecycle (`warm persistent`, `hybrid`).
 - Evaluate diarization-to-transcript alignment in a follow-on WI after CLI-only experimentation (WI-010).
+- Evaluate promotion path of CLI speaker-attributed output into app runtime mode after pipeline quality stabilizes (post WI-011).
