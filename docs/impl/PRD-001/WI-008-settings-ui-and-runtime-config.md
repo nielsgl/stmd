@@ -1,7 +1,7 @@
 # WI-008 - Settings UI, Runtime Config, and Parakeet Out-of-Box (Phase 1)
 
 ## Status
-In Progress
+Done
 
 ## Objective
 Deliver WI-008 Phase 1 as Handy-inspired Parakeet onboarding + runtime configuration hardening while preserving the current Swift app + CLI-backed STT architecture.
@@ -176,4 +176,4 @@ Deliver WI-008 Phase 1 as Handy-inspired Parakeet onboarding + runtime configura
 - [x] Menu visual polish shipped.
 - [x] Settings window reopen bug fixed.
 - [x] Validation command suite completed.
-- [ ] Manual E2E checklist executed and evidence logged.
+- [x] Manual E2E checklist executed and evidence logged.
