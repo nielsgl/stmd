@@ -277,3 +277,5 @@ __marimo__/
 
 .worktrees/
 katie*
+
+.codex/local-env/
