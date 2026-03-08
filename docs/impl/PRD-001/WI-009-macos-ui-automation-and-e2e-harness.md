@@ -1,7 +1,7 @@
 # WI-009 - macOS UI Automation and End-to-End Validation Harness
 
 ## Status
-In Progress
+Done
 
 ## Objective
 Add deterministic automated end-to-end validation for the DictateMD macOS app using XCUITest-driven UI flows plus integration smoke harnesses, so onboarding/model download/settings/runtime behaviors do not depend on manual testing.
@@ -27,7 +27,7 @@ Add deterministic automated end-to-end validation for the DictateMD macOS app us
 - WI-008
 
 ## Public interfaces and contracts
-- Status: `In Progress` (mirrors `docs/STATUS.md`)
+- Status: `Done` (mirrors `docs/STATUS.md`)
 - New UI test launch contract (app-side, test-only):
   - `STMD_UI_TEST_MODE=1`
   - `STMD_UI_TEST_FIXTURE_DIR=<abs-path>`
@@ -86,4 +86,4 @@ Add deterministic automated end-to-end validation for the DictateMD macOS app us
 - [x] Deterministic launch fixture strategy implemented.
 - [x] CI/local invocation script added.
 - [x] Validation command suite executed and recorded.
-- [ ] Ship Gate approved.
+- [x] Ship Gate approved.
