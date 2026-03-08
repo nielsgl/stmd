@@ -1,7 +1,7 @@
 # WI-012 Attribution Modes And Progress
 
 ## Status
-In Progress
+Done
 
 ## Objective
 Add deterministic attribution mode controls and operator-facing progress telemetry for `stmd-attributed-transcript-test` so long-running runs are observable and mode behavior is explicit.
