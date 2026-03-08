@@ -25,6 +25,7 @@ Canonical planning docs:
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-006-polish-settings-and-hardening.md`
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-007-transcription-engine-pluggability.md`
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-008-settings-ui-and-runtime-config.md`
+- `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-009-macos-ui-automation-and-e2e-harness.md`
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-010-cli-audio-transcription-and-pyannote-diarization.md`
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-011-speaker-attributed-transcript-merge.md`
 
@@ -56,6 +57,9 @@ cat docs/prd/PRD-001-dictatemd-mvp.md
 
 # 6) Run WI-006 hardening smoke harness
 ./scripts/wi006-smoke.sh
+
+# 7) Run WI-009 macOS UI automation harness (macOS runner lane)
+./scripts/wi009-ui-e2e.sh
 ```
 
 ## Implementation workflow (recommended)
@@ -105,6 +109,11 @@ Agents should assume `uv sync` is required in each new worktree before running f
 
 ## Next updates expected
 As later WIs land, this README will be expanded with integrated end-to-end output delivery steps.
+
+## WI-009 split-gate validation policy
+- Baseline smoke checks (`scripts/wi007-smoke.sh`, `scripts/wi008-e2e.sh`) remain required on every validation pass.
+- macOS UI automation (`scripts/wi009-ui-e2e.sh`) runs in a dedicated macOS-capable lane and is required in that lane.
+- UI test fixtures are launch-environment driven (`STMD_UI_TEST_*`) to avoid production-network dependency by default.
 
 ## WI-006 settings contract
 - Menu includes `Settings…` for:

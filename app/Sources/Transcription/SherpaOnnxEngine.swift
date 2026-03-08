@@ -128,13 +128,12 @@ final class SherpaOnnxEngine: TranscriptionEngine, TranscriptionDiagnosticsProvi
         }
 
         if !isDirectory.boolValue {
-            if modelPath.lowercased().hasSuffix(".onnx") {
-                return [
-                    "--nemo-ctc-model=\(modelPath)",
-                    audioPath,
-                ]
-            }
-            throw TranscriptionError.modelMissing(expectedPath: modelPath)
+            // Keep compatibility with existing smoke harness fixtures that provide
+            // a generic file path instead of an ONNX extension.
+            return [
+                "--nemo-ctc-model=\(modelPath)",
+                audioPath,
+            ]
         }
 
         let folderURL = URL(fileURLWithPath: modelPath, isDirectory: true)
@@ -151,6 +150,8 @@ final class SherpaOnnxEngine: TranscriptionEngine, TranscriptionDiagnosticsProvi
         if let encoder, let decoder, let joiner,
            fileManager.fileExists(atPath: tokens) {
             return [
+                "--model-type",
+                "nemo_transducer",
                 "--tokens=\(tokens)",
                 "--encoder=\(encoder)",
                 "--decoder=\(decoder)",

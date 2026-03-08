@@ -1,6 +1,36 @@
 import Combine
 import SwiftUI
 
+enum SettingsTestID {
+    static let window = "stmd.settings.window"
+    static let onboardingSection = "stmd.settings.onboarding.section"
+    static let onboardingDownloadRecommended = "stmd.settings.onboarding.downloadRecommended"
+    static let onboardingRefresh = "stmd.settings.onboarding.refresh"
+    static let modelCatalogSection = "stmd.settings.modelCatalog.section"
+    static let modelCatalogRefresh = "stmd.settings.modelCatalog.refresh"
+    static let modelCatalogCancelDownload = "stmd.settings.modelCatalog.cancelDownload"
+    static let pipelineModePicker = "stmd.settings.pipelineMode.picker"
+    static let saveButton = "stmd.settings.save"
+    static let testConfigurationButton = "stmd.settings.testConfiguration"
+    static let closeButton = "stmd.settings.close"
+
+    static func modelRow(_ modelID: String) -> String {
+        "stmd.settings.model.\(modelID).row"
+    }
+
+    static func modelUseButton(_ modelID: String) -> String {
+        "stmd.settings.model.\(modelID).use"
+    }
+
+    static func modelDeleteButton(_ modelID: String) -> String {
+        "stmd.settings.model.\(modelID).delete"
+    }
+
+    static func modelDownloadButton(_ modelID: String) -> String {
+        "stmd.settings.model.\(modelID).download"
+    }
+}
+
 struct SettingsView: View {
     let initialSettings: AppSettings
     let dotEnvPath: String
@@ -137,20 +167,24 @@ struct SettingsView: View {
                     save()
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier(SettingsTestID.saveButton)
 
                 Button("Test Configuration") {
                     testConfiguration()
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier(SettingsTestID.testConfigurationButton)
 
                 Button("Close") {
                     onClose()
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier(SettingsTestID.closeButton)
             }
         }
         .padding(16)
         .frame(width: 640, height: 640)
+        .accessibilityIdentifier(SettingsTestID.window)
         .onAppear {
             syncModelState()
         }
@@ -175,13 +209,16 @@ struct SettingsView: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier(SettingsTestID.onboardingDownloadRecommended)
 
                 Button("Refresh") {
                     modelCatalog = onRefreshModels()
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier(SettingsTestID.onboardingRefresh)
             }
         }
+        .accessibilityIdentifier(SettingsTestID.onboardingSection)
     }
 
     private var shouldShowOnboarding: Bool {
@@ -213,11 +250,13 @@ struct SettingsView: View {
                             selectedModelID = model.id
                         }
                         .buttonStyle(.bordered)
+                        .accessibilityIdentifier(SettingsTestID.modelUseButton(model.id))
                         Button("Delete") {
                             statusMessage = onDeleteModel(model.id)
                             modelCatalog = onRefreshModels()
                         }
                         .buttonStyle(.bordered)
+                        .accessibilityIdentifier(SettingsTestID.modelDeleteButton(model.id))
                     } else {
                         Button("Download") {
                             Task {
@@ -227,8 +266,10 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(isDownloadInProgress)
+                        .accessibilityIdentifier(SettingsTestID.modelDownloadButton(model.id))
                     }
                 }
+                .accessibilityIdentifier(SettingsTestID.modelRow(model.id))
             }
 
             HStack {
@@ -236,15 +277,18 @@ struct SettingsView: View {
                     modelCatalog = onRefreshModels()
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier(SettingsTestID.modelCatalogRefresh)
 
                 if let modelDownloadProgress {
                     Button("Cancel Active Download") {
                         onCancelModelDownload(modelDownloadProgress.modelID)
                     }
                     .buttonStyle(.bordered)
+                    .accessibilityIdentifier(SettingsTestID.modelCatalogCancelDownload)
                 }
             }
         }
+        .accessibilityIdentifier(SettingsTestID.modelCatalogSection)
     }
 
     private var isDownloadInProgress: Bool {
@@ -278,6 +322,7 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
+                    .accessibilityIdentifier(SettingsTestID.pipelineModePicker)
                 }
 
                 GridRow {
