@@ -1,6 +1,18 @@
 import AppKit
 import SwiftUI
 
+enum MenuTestID {
+    static let root = "stmd.menu.root"
+    static let toggleRecording = "stmd.menu.toggleRecording"
+    static let simulateError = "stmd.menu.simulateError"
+    static let resetToIdle = "stmd.menu.resetToIdle"
+    static let openSettings = "stmd.menu.openSettings"
+    static let playLastRecording = "stmd.menu.playLastRecording"
+    static let copyLastMarkdown = "stmd.menu.copyLastMarkdown"
+    static let copyLastTranscript = "stmd.menu.copyLastTranscript"
+    static let quit = "stmd.menu.quit"
+}
+
 struct MenuCommandsView: View {
     @ObservedObject var coordinator: AppCoordinator
 
@@ -12,21 +24,24 @@ struct MenuCommandsView: View {
             menuAction(
                 title: "Toggle Recording",
                 subtitle: "Option+Space",
-                icon: "waveform.badge.mic"
+                icon: "waveform.badge.mic",
+                accessibilityIdentifier: MenuTestID.toggleRecording
             ) {
                 coordinator.stateController.handleToggle()
             }
             menuAction(
                 title: "Simulate Error",
                 subtitle: "Debug",
-                icon: "exclamationmark.triangle"
+                icon: "exclamationmark.triangle",
+                accessibilityIdentifier: MenuTestID.simulateError
             ) {
                 coordinator.stateController.transitionToError("Simulated WI-001 error")
             }
             menuAction(
                 title: "Reset To Idle",
                 subtitle: "Recover",
-                icon: "arrow.counterclockwise"
+                icon: "arrow.counterclockwise",
+                accessibilityIdentifier: MenuTestID.resetToIdle
             ) {
                 coordinator.stateController.dismissError()
             }
@@ -35,7 +50,8 @@ struct MenuCommandsView: View {
             menuAction(
                 title: "Open Settings",
                 subtitle: "Configure models and pipeline",
-                icon: "slider.horizontal.3"
+                icon: "slider.horizontal.3",
+                accessibilityIdentifier: MenuTestID.openSettings
             ) {
                 coordinator.showSettingsWindow()
             }
@@ -45,7 +61,8 @@ struct MenuCommandsView: View {
                 title: "Play Last Recording",
                 subtitle: "Debug playback",
                 icon: "play.circle",
-                enabled: coordinator.canPlayLastRecording
+                enabled: coordinator.canPlayLastRecording,
+                accessibilityIdentifier: MenuTestID.playLastRecording
             ) {
                 coordinator.playLastRecordingForDebug()
             }
@@ -53,7 +70,8 @@ struct MenuCommandsView: View {
                 title: "Copy Last Markdown",
                 subtitle: "Clipboard",
                 icon: "doc.richtext",
-                enabled: coordinator.canCopyLastMarkdown
+                enabled: coordinator.canCopyLastMarkdown,
+                accessibilityIdentifier: MenuTestID.copyLastMarkdown
             ) {
                 coordinator.copyLastMarkdown()
             }
@@ -61,7 +79,8 @@ struct MenuCommandsView: View {
                 title: "Copy Last Transcript",
                 subtitle: "Clipboard",
                 icon: "doc.text",
-                enabled: coordinator.canCopyLastTranscript
+                enabled: coordinator.canCopyLastTranscript,
+                accessibilityIdentifier: MenuTestID.copyLastTranscript
             ) {
                 coordinator.copyLastTranscript()
             }
@@ -70,7 +89,8 @@ struct MenuCommandsView: View {
             menuAction(
                 title: "Quit DictateMD",
                 subtitle: "⌘Q",
-                icon: "power"
+                icon: "power",
+                accessibilityIdentifier: MenuTestID.quit
             ) {
                 NSApplication.shared.terminate(nil)
             }
@@ -91,6 +111,7 @@ struct MenuCommandsView: View {
                     )
                 )
         )
+        .accessibilityIdentifier(MenuTestID.root)
     }
 
     private var statusCard: some View {
@@ -166,6 +187,7 @@ struct MenuCommandsView: View {
         subtitle: String,
         icon: String,
         enabled: Bool = true,
+        accessibilityIdentifier: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -193,5 +215,6 @@ struct MenuCommandsView: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.6)
+        .accessibilityIdentifier(accessibilityIdentifier)
     }
 }

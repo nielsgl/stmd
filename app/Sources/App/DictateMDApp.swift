@@ -3,6 +3,54 @@ import AVFoundation
 import Combine
 import SwiftUI
 
+private struct UITestLaunchOptions {
+    let isEnabled: Bool
+    let fixtureDirectory: URL?
+    let userDefaultsSuiteName: String?
+    let disableAutoDownload: Bool
+
+    init(environment: [String: String]) {
+        let modeValue = environment["STMD_UI_TEST_MODE"]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        let explicitEnabled = ["1", "true", "yes"].contains(modeValue)
+
+        let fixturePath = environment["STMD_UI_TEST_FIXTURE_DIR"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let fixtureDirectory = fixturePath.isEmpty ? nil : URL(fileURLWithPath: fixturePath, isDirectory: true)
+
+        isEnabled = explicitEnabled
+        self.fixtureDirectory = fixtureDirectory
+
+        let suiteName = environment["STMD_UI_TEST_USERDEFAULTS_SUITE"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        userDefaultsSuiteName = suiteName.isEmpty ? nil : suiteName
+
+        let disableAutoDownloadValue = environment["STMD_UI_TEST_DISABLE_AUTODOWNLOAD"]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        disableAutoDownload = ["1", "true", "yes"].contains(disableAutoDownloadValue)
+    }
+
+    var userDefaults: UserDefaults? {
+        guard let userDefaultsSuiteName else {
+            return nil
+        }
+        return UserDefaults(suiteName: userDefaultsSuiteName)
+    }
+
+    func runtimeEnvironment(base: [String: String]) -> [String: String] {
+        guard isEnabled else {
+            return base
+        }
+
+        var merged = base
+
+        if let fixtureDirectory {
+            let manifestPath = fixtureDirectory.appendingPathComponent("parakeet-manifest.json").path
+            merged["STMD_MODEL_MANIFEST_PATH"] = manifestPath
+            merged["STMD_MODEL_CACHE_DIR"] = fixtureDirectory.appendingPathComponent("model-cache", isDirectory: true).path
+            merged["STMD_DOTENV_PATH"] = fixtureDirectory.appendingPathComponent(".env").path
+        }
+
+        return merged
+    }
+}
+
 @main
 struct DictateMDApp: App {
     @StateObject private var coordinator = AppCoordinator()
@@ -36,6 +84,8 @@ final class AppCoordinator: ObservableObject {
     private let outputSink: SystemOutputSink
     private let settingsStore: AppSettingsStore
     private let modelManager: ModelManaging
+    private let launchOptions: UITestLaunchOptions
+    private let runtimeEnvironment: [String: String]
     private var settingsWindow: NSWindow?
     private var settings: AppSettings
     private var audioPlayer: AVAudioPlayer?
@@ -43,9 +93,20 @@ final class AppCoordinator: ObservableObject {
     private var didStart = false
 
     init() {
-        settingsStore = AppSettingsStore()
+        let processEnvironment = ProcessInfo.processInfo.environment
+        launchOptions = UITestLaunchOptions(environment: processEnvironment)
+        runtimeEnvironment = launchOptions.runtimeEnvironment(base: processEnvironment)
+
+        let scopedUserDefaults = launchOptions.userDefaults ?? .standard
+        settingsStore = AppSettingsStore(
+            userDefaults: scopedUserDefaults,
+            dotEnvStore: DotEnvConfigStore(environment: runtimeEnvironment)
+        )
         settings = settingsStore.load()
-        modelManager = ModelManager()
+        if launchOptions.isEnabled, launchOptions.disableAutoDownload {
+            settings.autoDownloadRecommendedModelOnFirstRun = false
+        }
+        modelManager = ModelManager(environment: runtimeEnvironment)
         audioRecorder = AVAudioEngineRecorder()
         outputSink = SystemOutputSink(pasteMode: settings.pasteMode)
         let initialCatalog = (try? modelManager.listModels()) ?? []
@@ -66,6 +127,7 @@ final class AppCoordinator: ObservableObject {
                 initialResolvedSherpaPath = settings.sherpaOnnxModelPath
             }
             transcriptionEngine = try TranscriptionEngineFactory.make(
+                environment: runtimeEnvironment,
                 dotenvPath: settingsStore.dotEnvPath,
                 runtimeOverrides: settings.runtimeSTTOverrides(resolvedSherpaModelPath: initialResolvedSherpaPath)
             )
@@ -117,13 +179,17 @@ final class AppCoordinator: ObservableObject {
         guard !didStart else { return }
         didStart = true
 
-        do {
-            try hotkeyManager.start()
+        if launchOptions.isEnabled {
             hotkeyError = nil
-        } catch {
-            let message = error.localizedDescription
-            hotkeyError = message
-            stateController.transitionToError(message)
+        } else {
+            do {
+                try hotkeyManager.start()
+                hotkeyError = nil
+            } catch {
+                let message = error.localizedDescription
+                hotkeyError = message
+                stateController.transitionToError(message)
+            }
         }
 
         if showOnboarding {
@@ -279,14 +345,11 @@ final class AppCoordinator: ObservableObject {
             settings = updated
             outputSink.pasteMode = updated.pasteMode
             _ = refreshModelCatalog()
-            transcriptionEngine = try TranscriptionEngineFactory.make(
-                dotenvPath: settingsStore.dotEnvPath,
-                runtimeOverrides: makeRuntimeSTTOverrides(for: settings)
-            )
-            stateController.updateTranscriptionEngine(transcriptionEngine)
+            try reloadTranscriptionEngine(using: settings)
             stateController.updateRunLoggingContext(makeRunLoggingContext(for: updated))
             hotkeyError = nil
             return TranscriptionEngineFactory.validateConfiguration(
+                environment: runtimeEnvironment,
                 dotenvPath: settingsStore.dotEnvPath,
                 runtimeOverrides: makeRuntimeSTTOverrides(for: updated)
             )
@@ -301,6 +364,7 @@ final class AppCoordinator: ObservableObject {
 
     private func testConfiguration(_ updated: AppSettings) -> [String] {
         TranscriptionEngineFactory.validateConfiguration(
+            environment: runtimeEnvironment,
             dotenvPath: settingsStore.dotEnvPath,
             runtimeOverrides: makeRuntimeSTTOverrides(for: updated)
         )
@@ -358,6 +422,7 @@ final class AppCoordinator: ObservableObject {
             }
             try settingsStore.save(settings)
             _ = refreshModelCatalog()
+            try reloadTranscriptionEngine(using: settings)
             stateController.updateRunLoggingContext(makeRunLoggingContext(for: settings))
             modelDownloadProgress = nil
             return "Model downloaded and selected: \(modelID)"
@@ -372,6 +437,7 @@ final class AppCoordinator: ObservableObject {
             if settings.selectedModelID == modelID {
                 settings.selectedModelID = ""
                 try settingsStore.save(settings)
+                try reloadTranscriptionEngine(using: settings)
             }
             _ = refreshModelCatalog()
             return "Model deleted: \(modelID)"
@@ -385,6 +451,7 @@ final class AppCoordinator: ObservableObject {
             try modelManager.setCurrentModel(id: modelID)
             settings.selectedModelID = modelID
             try settingsStore.save(settings)
+            try reloadTranscriptionEngine(using: settings)
             stateController.updateRunLoggingContext(makeRunLoggingContext(for: settings))
             return "Selected model: \(modelID)"
         } catch {
@@ -407,6 +474,15 @@ final class AppCoordinator: ObservableObject {
             ? (selected.flatMap { try? modelManager.localModelPath(for: $0) } ?? nil)
             : settings.sherpaOnnxModelPath
         return settings.runtimeSTTOverrides(resolvedSherpaModelPath: resolvedSherpaPath)
+    }
+
+    private func reloadTranscriptionEngine(using settings: AppSettings) throws {
+        transcriptionEngine = try TranscriptionEngineFactory.make(
+            environment: runtimeEnvironment,
+            dotenvPath: settingsStore.dotEnvPath,
+            runtimeOverrides: makeRuntimeSTTOverrides(for: settings)
+        )
+        stateController.updateTranscriptionEngine(transcriptionEngine)
     }
 }
 
