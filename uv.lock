@@ -2159,6 +2159,7 @@ dependencies = [
     { name = "dspy" },
     { name = "pyannote-audio" },
     { name = "python-dotenv" },
+    { name = "rich" },
 ]
 
 [package.dev-dependencies]
@@ -2174,6 +2175,7 @@ requires-dist = [
     { name = "dspy", specifier = ">=3.1.3" },
     { name = "pyannote-audio", specifier = ">=4.0.4" },
     { name = "python-dotenv", specifier = ">=1.2.1" },
+    { name = "rich", specifier = ">=14.3.3" },
 ]
 
 [package.metadata.requires-dev]

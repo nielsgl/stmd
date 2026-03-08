@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+from statistics import median
 import subprocess
 import time
 
@@ -14,6 +15,7 @@ class TranscriptionResult:
     transcript: str
     duration_ms: int
     segments: list[TranscriptSegment]
+    words: list[TranscriptWord]
     has_timestamps: bool
 
 
@@ -26,6 +28,16 @@ class TranscriptSegment:
     text: str
     source: str
     confidence: float | None = None
+
+
+@dataclass(frozen=True)
+class TranscriptWord:
+    id: int
+    start: float
+    end: float
+    duration: float
+    text: str
+    source: str
 
 
 @dataclass(frozen=True)
@@ -143,14 +155,16 @@ def _parse_transcript(stdout: str, stderr: str) -> str | None:
     return None
 
 
-def _build_segments_from_sherpa_payload(payload: dict[str, object]) -> list[TranscriptSegment]:
+def _build_segments_from_sherpa_payload(
+    payload: dict[str, object],
+) -> tuple[list[TranscriptSegment], list[TranscriptWord]]:
     timestamps_raw = payload.get("timestamps")
     tokens_raw = payload.get("tokens")
 
     if not isinstance(timestamps_raw, list) or not isinstance(tokens_raw, list):
-        return []
+        return [], []
     if len(timestamps_raw) != len(tokens_raw) or len(timestamps_raw) == 0:
-        return []
+        return [], []
 
     def _as_float(value: object) -> float | None:
         if isinstance(value, (float, int)):
@@ -192,12 +206,56 @@ def _build_segments_from_sherpa_payload(payload: dict[str, object]) -> list[Tran
         word_items.append((ts, token))
 
     if not word_items:
-        return []
+        return [], []
+
+    def _payload_end_seconds() -> float | None:
+        for key in ("duration", "duration_seconds", "audio_duration", "end", "end_time"):
+            value = payload.get(key)
+            if isinstance(value, (int, float)):
+                resolved = float(value)
+                if resolved > 0:
+                    return resolved
+        return None
+
+    # Final token boundary policy:
+    # 1) Use explicit payload end/duration when present.
+    # 2) Else use bounded median token gap estimate.
+    # 3) Bound estimate to avoid pathological tails.
+    payload_end = _payload_end_seconds()
+    token_gaps = [
+        max(0.0, word_items[i + 1][0] - word_items[i][0])
+        for i in range(len(word_items) - 1)
+        if (word_items[i + 1][0] - word_items[i][0]) > 0
+    ]
+    estimated_tail = median(token_gaps) if token_gaps else 0.12
+    estimated_tail = max(0.08, min(0.2, estimated_tail))
+
+    words: list[TranscriptWord] = []
+    for index, (start_ts, token) in enumerate(word_items):
+        if index < len(word_items) - 1:
+            next_ts = max(start_ts, word_items[index + 1][0])
+            end_ts = next_ts
+        else:
+            if payload_end is not None and payload_end > start_ts:
+                end_ts = payload_end
+            else:
+                end_ts = start_ts + estimated_tail
+        duration = round(max(0.001, end_ts - start_ts), 3)
+        words.append(
+            TranscriptWord(
+                id=index,
+                start=round(start_ts, 3),
+                end=round(start_ts + duration, 3),
+                duration=duration,
+                text=token,
+                source="sherpa",
+            )
+        )
 
     segments: list[TranscriptSegment] = []
     current_tokens: list[str] = []
-    current_start = word_items[0][0]
-    previous_ts = word_items[0][0]
+    current_start = words[0].start
+    previous_end = words[0].end
     punctuation_endings = (".", "!", "?", ";", ":")
 
     def _flush(end_time: float) -> None:
@@ -224,32 +282,34 @@ def _build_segments_from_sherpa_payload(payload: dict[str, object]) -> list[Tran
         )
         current_tokens = []
 
-    for index, (ts, token) in enumerate(word_items):
+    for index, word in enumerate(words):
+        ts = word.start
+        token = word.text
         if index > 0 and not current_tokens:
             current_start = ts
 
         if index > 0:
-            silence_gap = ts - previous_ts
+            silence_gap = ts - previous_end
             if silence_gap >= 0.85 and current_tokens:
-                _flush(previous_ts)
+                _flush(previous_end)
                 current_start = ts
 
         current_tokens.append(token)
-        previous_ts = ts
+        previous_end = word.end
 
         should_end = token.endswith(punctuation_endings)
         if should_end and len(current_tokens) >= 2:
-            _flush(ts)
-            current_start = ts
+            _flush(word.end)
+            current_start = word.end
 
     if current_tokens:
-        _flush(previous_ts)
+        _flush(previous_end)
 
     if not segments:
         transcript = str(payload.get("text") or "").strip()
         if transcript:
             start = round(float(word_items[0][0]), 3)
-            end = round(float(word_items[-1][0]), 3)
+            end = round(float(words[-1].end), 3)
             duration = round(max(0.001, end - start), 3)
             segments = [
                 TranscriptSegment(
@@ -263,7 +323,7 @@ def _build_segments_from_sherpa_payload(payload: dict[str, object]) -> list[Tran
                 )
             ]
 
-    return segments
+    return segments, words
 
 
 def _bounded_detail(text: str, max_chars: int = 280) -> str:
@@ -490,8 +550,9 @@ def transcribe_audio(
         )
 
     segments: list[TranscriptSegment] = []
+    words: list[TranscriptWord] = []
     if normalized_engine == "sherpa" and parsed_payload is not None:
-        segments = _build_segments_from_sherpa_payload(parsed_payload)
+        segments, words = _build_segments_from_sherpa_payload(parsed_payload)
 
     elapsed_ms = int((time.perf_counter() - started) * 1000)
     return TranscriptionResult(
@@ -500,5 +561,6 @@ def transcribe_audio(
         transcript=transcript,
         duration_ms=max(duration_ms, elapsed_ms),
         segments=segments,
+        words=words,
         has_timestamps=len(segments) > 0,
     )
