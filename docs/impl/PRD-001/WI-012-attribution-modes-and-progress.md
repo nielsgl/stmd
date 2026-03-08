@@ -1,7 +1,7 @@
 # WI-012 Attribution Modes And Progress
 
 ## Status
-Planned
+In Progress
 
 ## Objective
 Add deterministic attribution mode controls and operator-facing progress telemetry for `stmd-attributed-transcript-test` so long-running runs are observable and mode behavior is explicit.
@@ -24,12 +24,13 @@ Add deterministic attribution mode controls and operator-facing progress telemet
 
 ## Public interfaces and contracts
 - CLI contract:
-  - `uv run stmd-attributed-transcript-test --audio <path> --out-dir <dir> [--attribution-mode segment|word] [--progress auto|plain|off] [--json]`
+  - `uv run stmd-attributed-transcript-test --audio <path> --out-dir <dir> [--attribution-mode segment|word] [--word-mode-strict] [--progress auto|plain|off] [--json]`
 - Defaults:
   - `--attribution-mode segment`
   - `--progress auto`
 - JSON schema additions (required):
   - `schema_version` (semver-like string, e.g. `1.1.0`)
+  - `requested_attribution_mode` (`segment` or `word`)
   - `attribution_mode` (`segment` or `word`)
   - `stage_timings_ms` object with `transcription`, `diarization`, `attribution`, `render`, `total`
 - Fallback contract:
@@ -41,7 +42,7 @@ Add deterministic attribution mode controls and operator-facing progress telemet
 ## Implementation outline
 - Add attribution mode parser and validation in CLI argument handling.
 - Add progress renderer abstraction with three modes:
-  - `auto`: rich progress when TTY, otherwise plain.
+  - `auto`: Rich `Progress` tasks when TTY, otherwise plain.
   - `plain`: text stage events and percentages.
   - `off`: no progress emission.
 - Add stage lifecycle instrumentation across pipeline phases.
@@ -51,6 +52,17 @@ Add deterministic attribution mode controls and operator-facing progress telemet
 
 ## Validation
 - `--help` documents new flags and defaults.
+- Executed:
+  - `uv sync`
+  - `uv run ruff check stmd tests`
+  - `uv run pytest tests/test_attribution.py tests/test_renderers.py tests/test_attributed_transcript_cli.py tests/test_transcription_cli.py`
+  - `uv run stmd-attributed-transcript-test --help`
+  - `uv run pre-commit run --all-files -c .pre-commit-config.yaml`
+- Latest validation evidence (UTC, 2026-03-08):
+  - `2026-03-08T21:52:25Z` `uv run ruff check stmd tests` => `All checks passed!`
+  - `2026-03-08T21:52:26Z` `uv run pytest tests/test_attribution.py tests/test_renderers.py tests/test_attributed_transcript_cli.py tests/test_transcription_cli.py` => `18 passed`
+  - `2026-03-08T21:52:34Z` `uv run pre-commit run --all-files -c .pre-commit-config.yaml` => all hooks passed
+  - `2026-03-08T21:52:36Z` `uv run stmd-attributed-transcript-test --help` => includes `--attribution-mode`, `--word-mode-strict`, `--progress`
 - Determinism checks:
   - same input + same mode => stable speaker assignments and artifact content.
 - Mode checks:
@@ -64,18 +76,20 @@ Add deterministic attribution mode controls and operator-facing progress telemet
 - Schema checks:
   - artifacts contain `schema_version`, `attribution_mode`, and `stage_timings_ms`.
 
-## Risks and mitigations
+### Decision Risks And Mitigations
 - Risk: Progress noise obscures parseable output.
   - Mitigation: keep JSON output on stdout deterministic; send progress to stderr.
+
+## Execution Risks And Mitigations
 - Risk: Word mode quality regressions due to sparse timestamps.
   - Mitigation: strict threshold + deterministic fallback + explicit reason codes.
 - Risk: Schema drift across WIs.
   - Mitigation: version every schema-affecting change and enforce docs contract sync.
 
 ## Ship gate checklist
-- [ ] New flags implemented and documented in CLI help.
-- [ ] `schema_version` present in emitted JSON artifacts.
-- [ ] `attribution_mode` and `stage_timings_ms` validated in sample outputs.
-- [ ] Deterministic fallback/error for unsupported `word` mode validated.
-- [ ] Progress mode behavior verified for `auto`, `plain`, and `off`.
-- [ ] No app runtime code or non-doc scope introduced by this WI.
+- [x] New flags implemented and documented in CLI help.
+- [x] `schema_version` present in emitted JSON artifacts.
+- [x] `attribution_mode` and `stage_timings_ms` validated in sample outputs.
+- [x] Deterministic fallback/error for unsupported `word` mode validated.
+- [x] Progress mode behavior verified for `auto`, `plain`, and `off`.
+- [x] No app runtime code or non-doc scope introduced by this WI.

@@ -231,6 +231,7 @@ Guardrail targets for MVP readiness (M3 Pro baseline):
 - Attribution mode feature flags:
   - default `segment`
   - experimental `word`
+  - strict prerequisite enforcement via `--word-mode-strict`; otherwise deterministic fallback to `segment` with explicit fallback markers
 - Speaker naming workflow remains post-processing over canonical artifacts.
 - Meeting extraction adds structured outputs with mandatory evidence citations.
 - Progress observability and stage timing telemetry are required for long-running flows.
