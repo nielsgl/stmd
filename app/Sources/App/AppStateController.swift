@@ -390,10 +390,10 @@ final class AppStateController: ObservableObject {
             }
 
             let doneInfo: String?
-            if !deliveryResult.accessibilityTrusted {
-                doneInfo = "Clipboard ready. Auto-paste requires Accessibility permission."
-            } else if !deliveryResult.pasteAttempted {
+            if !deliveryResult.pasteAttempted {
                 doneInfo = "Clipboard ready (paste mode: clipboard only)."
+            } else if !deliveryResult.accessibilityTrusted {
+                doneInfo = "Clipboard ready. Auto-paste requires Accessibility permission."
             } else if deliveryResult.pasteAttempted && !deliveryResult.pasteSucceeded {
                 doneInfo = "Clipboard ready. Auto-paste attempt was not completed in the target app."
             } else {

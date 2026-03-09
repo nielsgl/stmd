@@ -260,7 +260,8 @@ def _build_segments_from_sherpa_payload(
 
     def _flush(end_time: float) -> None:
         nonlocal current_tokens, current_start
-        text = _normalize_text("".join(current_tokens))
+        # Preserve token boundaries for payloads that emit plain tokens without leading spaces.
+        text = _normalize_text(" ".join(current_tokens))
         if not text:
             current_tokens = []
             return
