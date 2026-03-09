@@ -28,6 +28,7 @@ Canonical planning docs:
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-009-macos-ui-automation-and-e2e-harness.md`
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-010-cli-audio-transcription-and-pyannote-diarization.md`
 - `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-011-speaker-attributed-transcript-merge.md`
+- `/Users/niels.van.Galen.last/code/stmd/docs/impl/PRD-001/WI-014-speaker-map-and-snippets.md`
 
 ## How to validate the project now
 Use document checks, app build checks, and formatter package checks.
@@ -51,6 +52,9 @@ uv run stmd-format-test --help
 uv run stmd-transcribe-test --help
 uv run stmd-diarize-test --help
 uv run stmd-attributed-transcript-test --help
+uv run stmd-speaker-map-init --help
+uv run stmd-speaker-snippets --help
+uv run stmd-speaker-map-apply --help
 
 # 5) Read the PRD contract
 cat docs/prd/PRD-001-dictatemd-mvp.md
@@ -83,6 +87,12 @@ cat docs/prd/PRD-001-dictatemd-mvp.md
 - Run speaker-attributed transcript pipeline (audio file -> JSON + TXT + SRT):
   - `export HF_TOKEN=...`
   - `uv run stmd-attributed-transcript-test --audio /absolute/path/to/sample.wav --out-dir /absolute/path/to/output --json`
+- Initialize speaker map from attributed artifact:
+  - `uv run stmd-speaker-map-init --input /absolute/path/to/sample.attributed.json --out /absolute/path/to/speaker-map.json --json`
+- Export per-speaker snippets for identity confirmation:
+  - `uv run stmd-speaker-snippets --audio /absolute/path/to/sample.wav --input /absolute/path/to/sample.attributed.json --out-dir /absolute/path/to/output --max-snippets-per-speaker 3 --json`
+- Apply speaker map and emit named derivative artifacts:
+  - `uv run stmd-speaker-map-apply --input /absolute/path/to/sample.attributed.json --map /absolute/path/to/speaker-map.json --out-dir /absolute/path/to/output --json`
 
 ## Formatter package docs
 Detailed formatter instructions live in:
