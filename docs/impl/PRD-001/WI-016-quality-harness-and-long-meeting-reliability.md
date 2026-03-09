@@ -1,7 +1,7 @@
 # WI-016 Quality Harness And Long Meeting Reliability
 
 ## Status
-In Progress
+Done
 
 ## Objective
 Establish a repeatable quality harness for long-meeting workloads to detect regressions in attribution quality, extraction evidence coverage, and pipeline reliability before app integration.
