@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import time
 from types import SimpleNamespace
 
@@ -78,6 +79,8 @@ def test_cli_help_includes_attribution_and_progress_flags() -> None:
     assert "--attribution-mode" in help_text
     assert "--progress" in help_text
     assert "--word-mode-strict" in help_text
+    assert "--device" in help_text
+    assert "--benchmark-devices" in help_text
 
 
 def test_segment_mode_emits_schema_and_timings(
@@ -103,10 +106,12 @@ def test_segment_mode_emits_schema_and_timings(
     payload = json.loads(out.out.strip())
 
     assert rc == 0
-    assert payload["schema_version"] == "1.1.0"
+    assert payload["schema_version"] == "1.2.0"
     assert payload["requested_attribution_mode"] == "segment"
     assert payload["attribution_mode"] == "segment"
     assert payload["fallback_applied"] is False
+    assert payload["device_requested"] == "auto"
+    assert payload["device_effective"] == "auto"
     assert set(payload["stage_timings_ms"].keys()) == {
         "transcription",
         "diarization",
@@ -207,7 +212,9 @@ def test_progress_plain_emits_stage_lines_to_stderr_only(
     out = capsys.readouterr()
 
     assert rc == 0
-    assert "[progress] stage=transcription status=start" in out.err
+    assert "[progress] stage=transcription status=start percent=0" in out.err
+    assert "[progress] stage=transcription status=done" in out.err
+    assert "percent=25" in out.err
     assert out.out.strip().startswith("{")
 
 
@@ -279,6 +286,7 @@ def test_error_payload_contains_partial_stage_timings(
     assert rc == 1
     assert payload["code"] == "runtime-failure"
     assert payload["requested_attribution_mode"] == "segment"
+    assert payload["device_requested"] == "auto"
     assert "stage_timings_ms" in payload
     assert payload["stage_timings_ms"]["transcription"] > 0
     assert set(payload["stage_timings_ms"].keys()) == {
@@ -288,3 +296,97 @@ def test_error_payload_contains_partial_stage_timings(
         "render",
         "total",
     }
+
+
+def test_device_flag_is_forwarded_to_diarization(monkeypatch, tmp_path, capsys) -> None:
+    captured: dict[str, object] = {}
+
+    def _run_diarization(**kwargs):
+        captured.update(kwargs)
+        return (
+            SimpleNamespace(
+                model_id="pyannote/test",
+                speaker_count=1,
+                duration_ms=7,
+                device_effective="cpu",
+                fallback_applied=False,
+                fallback_reason="",
+            ),
+            object(),
+        )
+
+    monkeypatch.setattr(cli, "transcribe_audio", lambda **_: _sample_transcription(with_words=True))
+    monkeypatch.setattr(cli, "run_diarization", _run_diarization)
+    monkeypatch.setattr(cli, "extract_speaker_turns", lambda *_args, **_kwargs: _sample_turns())
+    monkeypatch.setattr(cli, "attribute_transcript_segments", lambda **_: _sample_attributed())
+
+    rc = cli.run(
+        [
+            "--audio",
+            str(tmp_path / "input.wav"),
+            "--out-dir",
+            str(tmp_path),
+            "--json",
+            "--progress",
+            "off",
+            "--device",
+            "cpu",
+        ]
+    )
+    out = capsys.readouterr()
+    payload = json.loads(out.out.strip())
+
+    assert rc == 0
+    assert captured["requested_device"] == "cpu"
+    assert payload["device_requested"] == "cpu"
+    assert payload["device_effective"] == "cpu"
+
+
+def test_benchmark_devices_writes_schema_artifact(monkeypatch, tmp_path, capsys) -> None:
+    def _run_diarization(**kwargs):
+        requested_device = kwargs.get("requested_device", "auto")
+        return (
+            SimpleNamespace(
+                model_id="pyannote/test",
+                speaker_count=1,
+                duration_ms=7,
+                device_effective=requested_device,
+                fallback_applied=requested_device == "mps",
+                fallback_reason="mps-runtime-failure"
+                if requested_device == "mps"
+                else "",
+            ),
+            object(),
+        )
+
+    monkeypatch.setattr(cli, "transcribe_audio", lambda **_: _sample_transcription(with_words=True))
+    monkeypatch.setattr(cli, "run_diarization", _run_diarization)
+    monkeypatch.setattr(cli, "extract_speaker_turns", lambda *_args, **_kwargs: _sample_turns())
+    monkeypatch.setattr(cli, "attribute_transcript_segments", lambda **_: _sample_attributed())
+
+    rc = cli.run(
+        [
+            "--audio",
+            str(tmp_path / "input.wav"),
+            "--out-dir",
+            str(tmp_path),
+            "--json",
+            "--progress",
+            "off",
+            "--benchmark-devices",
+            "cpu,mps",
+        ]
+    )
+    out = capsys.readouterr()
+    payload = json.loads(out.out.strip())
+
+    assert rc == 0
+    assert "benchmark_path" in payload
+    benchmark_payload = json.loads(
+        Path(payload["benchmark_path"]).read_text(encoding="utf-8")
+    )
+    assert benchmark_payload["schema_version"] == "1.0.0"
+    assert len(benchmark_payload["runs"]) == 2
+    assert benchmark_payload["runs"][0]["device_requested"] == "cpu"
+    assert benchmark_payload["runs"][1]["device_requested"] == "mps"
+    assert "summary" in benchmark_payload
