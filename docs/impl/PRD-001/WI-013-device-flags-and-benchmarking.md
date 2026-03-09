@@ -1,7 +1,7 @@
 # WI-013 Device Flags And Benchmarking
 
 ## Status
-In Progress
+Done
 
 ## Objective
 Add explicit device controls and repeatable benchmark reporting for diarization/transcript attribution runs to quantify CPU vs MPS tradeoffs and enforce deterministic fallback behavior.
