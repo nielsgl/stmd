@@ -55,6 +55,7 @@ uv run stmd-attributed-transcript-test --help
 uv run stmd-speaker-map-init --help
 uv run stmd-speaker-snippets --help
 uv run stmd-speaker-map-apply --help
+uv run stmd-meeting-extract --help
 
 # 5) Read the PRD contract
 cat docs/prd/PRD-001-dictatemd-mvp.md
@@ -93,6 +94,8 @@ cat docs/prd/PRD-001-dictatemd-mvp.md
   - `uv run stmd-speaker-snippets --audio /absolute/path/to/sample.wav --input /absolute/path/to/sample.attributed.json --out-dir /absolute/path/to/output --max-snippets-per-speaker 3 --json`
 - Apply speaker map and emit named derivative artifacts:
   - `uv run stmd-speaker-map-apply --input /absolute/path/to/sample.attributed.json --map /absolute/path/to/speaker-map.json --out-dir /absolute/path/to/output --json`
+- Extract meeting intelligence with evidence-linked outputs:
+  - `uv run stmd-meeting-extract --input /absolute/path/to/sample.named.json --out-dir /absolute/path/to/output --json`
 
 ## Formatter package docs
 Detailed formatter instructions live in:

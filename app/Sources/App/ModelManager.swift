@@ -110,11 +110,12 @@ final class ModelManager: ModelManaging {
             try? fileManager.removeItem(at: archiveURL)
         }
 
-        let canStartDownload = stateQueue.sync { activeDownloadTask == nil }
-        if !canStartDownload {
-            throw ModelManagerError.downloadFailed("another download is already in progress")
-        }
-        let task = Task<Void, Error> {
+        var task: Task<Void, Error>?
+        stateQueue.sync {
+            guard activeDownloadTask == nil else {
+                return
+            }
+            let createdTask = Task<Void, Error> {
             let (downloaded, total, digest) = try await downloadArchive(
                 from: downloadURL,
                 to: archiveURL,
@@ -162,11 +163,13 @@ final class ModelManager: ModelManaging {
             }
 
             progress?(ModelDownloadProgress(modelID: id, downloadedBytes: downloaded, totalBytes: total, percentage: 100, speedMBps: 0, phase: .completed))
-        }
-
-        stateQueue.sync {
-            activeDownloadTask = task
+            }
+            activeDownloadTask = createdTask
             activeDownloadModelID = id
+            task = createdTask
+        }
+        guard let task else {
+            throw ModelManagerError.downloadFailed("another download is already in progress")
         }
 
         defer {

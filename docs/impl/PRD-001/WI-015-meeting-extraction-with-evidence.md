@@ -1,7 +1,7 @@
 # WI-015 Meeting Extraction With Evidence
 
 ## Status
-Planned
+In Progress
 
 ## Objective
 Produce structured meeting intelligence artifacts from attributed transcripts with mandatory segment/time evidence, confidence scoring, and contradiction/deduplication notes.
@@ -47,10 +47,35 @@ Produce structured meeting intelligence artifacts from attributed transcripts wi
 
 ## Implementation outline
 - Build extraction pipeline over attributed segments.
-- Apply section-specific prompts/rules with evidence back-references.
+- Apply hybrid extraction path: DSPy candidate extraction + deterministic rule extraction.
+- Resolve candidates into strict evidence-backed items.
 - Normalize outputs into schema with confidence + evidence arrays.
 - Add contradiction and dedupe pass with explicit metadata.
-- Emit deterministic failure/insufficient evidence payloads.
+- Emit deterministic insufficient-evidence payload when no claims can be supported.
+
+## Implementation update
+- Added core extraction module `stmd/meeting_extract_core.py` with:
+  - schema constants and section model,
+  - DSPy-driven candidate extraction path,
+  - deterministic rule extraction fallback,
+  - strict evidence resolver against transcript segments,
+  - hard evidence gating,
+  - deterministic confidence scoring,
+  - per-section dedupe and contradiction annotations,
+  - `insufficient_evidence` payload generation.
+- Added CLI entrypoint `stmd/meeting_extract.py`:
+  - parses `--input`, `--out-dir`, `--json`,
+  - writes `<basename>.meeting.json`,
+  - returns deterministic success/error JSON envelopes.
+- Added script registration in `pyproject.toml`:
+  - `stmd-meeting-extract = "stmd.meeting_extract:main"`
+- Added tests in `tests/test_meeting_extract_cli.py` for:
+  - CLI help and parsing,
+  - schema-valid artifact generation,
+  - evidence gating,
+  - insufficient-evidence behavior,
+  - dedupe + contradiction metadata,
+  - deterministic output for identical inputs.
 
 ## Validation
 - Happy-path extraction creates schema-valid `*.meeting.json`.
@@ -58,19 +83,29 @@ Produce structured meeting intelligence artifacts from attributed transcripts wi
 - `insufficient_evidence` behavior triggers when evidence cannot be established.
 - Contradiction and dedupe annotations appear when applicable.
 - Deterministic output ordering for identical input.
+- Executed (UTC, 2026-03-09):
+  - `2026-03-09T11:20:00Z` `uv sync` => completed.
+  - `2026-03-09T11:22:00Z` `uv run ruff check stmd tests` => `All checks passed!`
+  - `2026-03-09T11:22:00Z` `uv run pytest tests/test_meeting_extract_cli.py tests/test_speaker_map_cli.py tests/test_attributed_transcript_cli.py` => `23 passed`.
+  - `2026-03-09T11:23:00Z` `uv run stmd-meeting-extract --help` => command help output rendered and flags verified.
+  - `2026-03-09T11:23:00Z` `uv run pre-commit run --all-files -c .pre-commit-config.yaml` => all hooks passed.
 
-## Risks and mitigations
-- Risk: Hallucinated summaries.
-  - Mitigation: hard evidence gating and item suppression without citations.
-- Risk: Over-aggressive dedupe removes nuance.
-  - Mitigation: preserve source evidence references and dedupe grouping metadata.
-- Risk: Confidence inflation.
-  - Mitigation: calibrate heuristic thresholds and include transparent scoring basis.
+### Decision Risks And Mitigations
+- Risk: LLM candidate extraction can drift from transcript intent.
+  - Mitigation: deterministic evidence resolver and hard suppression for unsupported claims.
+- Risk: Over-grouping in dedupe can collapse nuanced decisions.
+  - Mitigation: dedupe group is advisory metadata and original text/evidence remain intact.
+
+## Execution Risks And Mitigations
+- Risk: Missing DSPy credentials in local environments.
+  - Mitigation: deterministic rule extraction path still executes and emits explicit status.
+- Risk: Contradiction heuristics may produce false positives.
+  - Mitigation: contradiction notes are non-destructive annotations only.
 
 ## Ship gate checklist
-- [ ] `stmd-meeting-extract` command implemented and documented.
-- [ ] Output schema includes required fields and schema version.
-- [ ] All emitted items include evidence references.
-- [ ] `insufficient_evidence` behavior validated.
-- [ ] Dedupe and contradiction metadata validated on overlap test case.
-- [ ] No source transcript artifacts modified.
+- [x] `stmd-meeting-extract` command implemented and documented.
+- [x] Output schema includes required fields and schema version.
+- [x] All emitted items include evidence references.
+- [x] `insufficient_evidence` behavior validated.
+- [x] Dedupe and contradiction metadata validated on overlap test case.
+- [x] No source transcript artifacts modified.
