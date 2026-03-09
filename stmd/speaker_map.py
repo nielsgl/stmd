@@ -99,6 +99,7 @@ def validate_speaker_map(
     *,
     map_payload: dict[str, object],
     known_speakers: set[str] | None = None,
+    expected_source_artifact: str | None = None,
 ) -> tuple[list[dict[str, str]], list[str]]:
     schema_version = map_payload.get("schema_version")
     if not isinstance(schema_version, str) or not schema_version.strip():
@@ -106,6 +107,11 @@ def validate_speaker_map(
     source_artifact = map_payload.get("source_artifact")
     if not isinstance(source_artifact, str) or not source_artifact.strip():
         raise ValueError("speaker map requires source_artifact")
+    if expected_source_artifact is not None:
+        expected = str(Path(expected_source_artifact).expanduser().resolve(strict=False))
+        declared = str(Path(source_artifact).expanduser().resolve(strict=False))
+        if declared != expected:
+            raise ValueError("speaker map source_artifact does not match --input artifact")
 
     raw_mappings = map_payload.get("mappings")
     if not isinstance(raw_mappings, list):
@@ -297,6 +303,8 @@ def export_speaker_snippets(
             speaker_candidates = candidates[speaker_id][:max_snippets_per_speaker]
             for rank, candidate in enumerate(speaker_candidates, start=1):
                 start_frame = min(total_frames, max(0, int(candidate.start * sample_rate)))
+                if start_frame >= total_frames:
+                    continue
                 end_frame = min(
                     total_frames, max(start_frame + 1, int(candidate.end * sample_rate))
                 )
@@ -304,6 +312,10 @@ def export_speaker_snippets(
 
                 wav_in.setpos(start_frame)
                 frames = wav_in.readframes(frame_count)
+                frame_size = params.sampwidth * params.nchannels
+                actual_frame_count = len(frames) // frame_size if frame_size > 0 else 0
+                if actual_frame_count <= 0:
+                    continue
 
                 out_path = target / (
                     f"{base}.speaker-{_safe_component(speaker_id)}.snippet-{rank:02d}.wav"
@@ -318,8 +330,8 @@ def export_speaker_snippets(
                         rank=rank,
                         path=str(out_path),
                         start=round(start_frame / sample_rate, 6),
-                        end=round((start_frame + frame_count) / sample_rate, 6),
-                        duration=round(frame_count / sample_rate, 6),
+                        end=round((start_frame + actual_frame_count) / sample_rate, 6),
+                        duration=round(actual_frame_count / sample_rate, 6),
                         segment_id=candidate.segment_id,
                         score=candidate.score,
                     )

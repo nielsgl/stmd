@@ -183,6 +183,44 @@ def test_speaker_map_apply_flags_duplicate_display_name(tmp_path, capsys) -> Non
     assert any("duplicate-display-name" in warning for warning in payload["warnings"])
 
 
+def test_speaker_map_apply_rejects_mismatched_source_artifact(tmp_path, capsys) -> None:
+    attributed_path = tmp_path / "meeting.attributed.json"
+    map_path = tmp_path / "speaker-map.json"
+    out_dir = tmp_path / "out"
+
+    attributed_path.write_text(json.dumps(_sample_attributed_payload()), encoding="utf-8")
+    map_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0.0",
+                "source_artifact": str(tmp_path / "other.attributed.json"),
+                "mappings": [
+                    {"speaker_id": "SPEAKER_00", "display_name": "Alex", "notes": ""},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    rc = map_apply_cli.run(
+        [
+            "--input",
+            str(attributed_path),
+            "--map",
+            str(map_path),
+            "--out-dir",
+            str(out_dir),
+            "--json",
+        ]
+    )
+    out = capsys.readouterr()
+    payload = json.loads(out.out.strip())
+
+    assert rc == 1
+    assert payload["code"] == "speaker-map-apply-failed"
+    assert "source_artifact does not match" in payload["message"]
+
+
 def test_speaker_snippets_exports_ranked_and_capped_wavs(tmp_path, capsys) -> None:
     audio_path = tmp_path / "meeting.wav"
     attributed_path = tmp_path / "meeting.attributed.json"
@@ -218,3 +256,48 @@ def test_speaker_snippets_exports_ranked_and_capped_wavs(tmp_path, capsys) -> No
         assert clip_path.exists()
         with wave.open(str(clip_path), "rb") as wav_in:
             assert wav_in.getnframes() > 0
+
+
+def test_speaker_snippets_skips_segments_starting_past_eof(tmp_path, capsys) -> None:
+    audio_path = tmp_path / "meeting.wav"
+    attributed_path = tmp_path / "meeting.attributed.json"
+    out_dir = tmp_path / "snippets"
+
+    _write_silence_wav(audio_path, seconds=3.0)
+    payload = _sample_attributed_payload()
+    payload["segments"] = [
+        {
+            "id": 9,
+            "start": 5.0,
+            "end": 6.0,
+            "duration": 1.0,
+            "text": "too late",
+            "speaker": "SPEAKER_00",
+            "score": 0.99,
+            "overlap_ratio": 0.99,
+            "boundary_gap_ms": 0,
+            "smoothed": False,
+            "candidates": [],
+        }
+    ]
+    attributed_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    rc = snippets_cli.run(
+        [
+            "--audio",
+            str(audio_path),
+            "--input",
+            str(attributed_path),
+            "--out-dir",
+            str(out_dir),
+            "--max-snippets-per-speaker",
+            "1",
+            "--json",
+        ]
+    )
+    out = capsys.readouterr()
+    result = json.loads(out.out.strip())
+
+    assert rc == 0
+    assert result["snippet_count"] == 0
+    assert result["snippets"] == []

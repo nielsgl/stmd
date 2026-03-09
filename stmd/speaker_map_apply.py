@@ -36,6 +36,7 @@ def run(argv: list[str] | None = None) -> int:
         mappings, warnings = validate_speaker_map(
             map_payload=map_payload,
             known_speakers=known_speakers,
+            expected_source_artifact=args.input,
         )
 
         named_payload = apply_speaker_map(
