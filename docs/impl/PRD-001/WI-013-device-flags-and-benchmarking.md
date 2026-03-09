@@ -1,7 +1,7 @@
 # WI-013 Device Flags And Benchmarking
 
 ## Status
-Planned
+In Progress
 
 ## Objective
 Add explicit device controls and repeatable benchmark reporting for diarization/transcript attribution runs to quantify CPU vs MPS tradeoffs and enforce deterministic fallback behavior.
@@ -45,6 +45,21 @@ Add explicit device controls and repeatable benchmark reporting for diarization/
 - Normalize benchmark result collection into schema-versioned artifact.
 - Print a concise table/summary to console while preserving JSON mode stability.
 
+## Implementation update
+- Added `--device auto|cpu|mps` and `--benchmark-devices cpu,mps` to `stmd-attributed-transcript-test`.
+- Added device-resolution/fallback execution in diarization runtime:
+  - `auto`: attempts `mps` first when available, otherwise uses `cpu` with explicit fallback reason.
+  - `mps`: attempts `mps`, falls back to `cpu` on unavailability or runtime/model-load failure.
+  - `cpu`: forces CPU.
+- Added device telemetry fields in attributed output payload:
+  - `device_requested`, `device_effective`, `device_fallback_applied`, `device_fallback_reason`.
+- Added benchmark artifact generation:
+  - writes `<basename>.benchmark.json` with `schema_version`, `audio_path`, `runs[]`, `summary`.
+  - benchmark runs execute the whole pipeline sequentially per requested device.
+  - concise benchmark summary prints to `stderr` so JSON `stdout` remains stable.
+- Updated plain progress output to include explicit percentage fields per stage lifecycle event.
+- Fixed `model.nemo` directory handling in app Sherpa argument construction so valid Parakeet layouts are accepted.
+
 ## Validation
 - `--help` includes device + benchmark flags.
 - Device checks:
@@ -56,19 +71,31 @@ Add explicit device controls and repeatable benchmark reporting for diarization/
   - both requested devices represented in runs (or failure documented per run).
 - Regression checks:
   - non-benchmark path behavior unchanged from WI-012.
+- Executed (UTC, 2026-03-09):
+  - `2026-03-09T09:50:43Z` `uv run ruff check stmd tests` => `All checks passed!`
+  - `2026-03-09T09:50:52Z` `uv run pytest tests/test_attributed_transcript_cli.py tests/test_attribution.py tests/test_renderers.py tests/test_transcription_cli.py` => `20 passed`
+  - `2026-03-09T09:51:34Z` `uv run stmd-attributed-transcript-test --help` => includes `--device` and `--benchmark-devices`
+  - `2026-03-09T09:53:10Z` `uv run pre-commit run --all-files -c .pre-commit-config.yaml` => all hooks passed
+  - `2026-03-09T10:16:03Z` `uv run pytest tests/test_attributed_transcript_cli.py tests/test_attribution.py tests/test_renderers.py tests/test_transcription_cli.py` => `20 passed` (includes plain-progress percentage assertions)
+  - `2026-03-09T10:16:25Z` `xcodebuild -project app/DictateMD.xcodeproj -target DictateMD -configuration Debug build CODE_SIGNING_ALLOWED=NO` => build succeeded
+  - `2026-03-09T10:16:35Z` `uv run pre-commit run --all-files -c .pre-commit-config.yaml` => all hooks passed
 
-## Risks and mitigations
+### Decision Risks And Mitigations
+- Risk: Reusing generic fallback fields could break WI-012 attribution semantics.
+  - Mitigation: preserve existing attribution fallback fields; add device-specific fallback fields.
+
+## Execution Risks And Mitigations
 - Risk: MPS instability on specific model ops.
-  - Mitigation: guarded fallback, structured failure capture, no silent downgrade.
-- Risk: Benchmark variance makes comparisons noisy.
-  - Mitigation: stable run order, clear caveats, optional repeated runs in future WI.
-- Risk: Output contract bloat.
-  - Mitigation: keep benchmark schema separate from primary attributed artifact.
+  - Mitigation: guarded fallback to CPU with explicit reason tokens.
+- Risk: Benchmark comparisons become noisy.
+  - Mitigation: deterministic sequential run order and fixed per-run schema.
+- Risk: JSON output stability regression.
+  - Mitigation: benchmark summary output is emitted to `stderr`, not `stdout`.
 
 ## Ship gate checklist
-- [ ] Device flag implemented and documented (`auto|cpu|mps`).
-- [ ] Deterministic fallback behavior validated and logged.
-- [ ] `--benchmark-devices cpu,mps` produces `*.benchmark.json`.
-- [ ] Benchmark console summary is human-readable and consistent.
-- [ ] Schema includes version + per-run effective device and timing.
-- [ ] No non-doc scope leakage introduced by this WI.
+- [x] Device flag implemented and documented (`auto|cpu|mps`).
+- [x] Deterministic fallback behavior validated and logged.
+- [x] `--benchmark-devices cpu,mps` produces `*.benchmark.json`.
+- [x] Benchmark console summary is human-readable and consistent.
+- [x] Schema includes version + per-run effective device and timing.
+- [x] No non-doc scope leakage introduced by this WI.

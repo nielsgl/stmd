@@ -139,7 +139,10 @@ final class SherpaOnnxEngine: TranscriptionEngine, TranscriptionDiagnosticsProvi
         let folderURL = URL(fileURLWithPath: modelPath, isDirectory: true)
         let nemo = folderURL.appendingPathComponent("model.nemo").path
         if fileManager.fileExists(atPath: nemo) {
-            throw TranscriptionError.modelMissing(expectedPath: modelPath)
+            return [
+                "--nemo-ctc-model=\(nemo)",
+                audioPath,
+            ]
         }
 
         let tokens = folderURL.appendingPathComponent("tokens.txt").path
