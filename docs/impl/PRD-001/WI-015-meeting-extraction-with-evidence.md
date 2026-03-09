@@ -1,7 +1,7 @@
 # WI-015 Meeting Extraction With Evidence
 
 ## Status
-In Progress
+Done
 
 ## Objective
 Produce structured meeting intelligence artifacts from attributed transcripts with mandatory segment/time evidence, confidence scoring, and contradiction/deduplication notes.
