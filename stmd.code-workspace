@@ -1,0 +1,20 @@
+{
+    "folders": [
+        {
+            "path": ".",
+            "name": "repo-main"
+        },
+        {
+            "path": ".worktrees/prd-001-wi-009-macos-ui-automation-and-e2e-harness",
+            "name": "WT: PRD-001-WI-009"
+        },
+        {
+            "path": ".worktrees/prd-001-wi-012-attribution-modes-and-progress",
+            "name": "WT: PRD-001-WI-012"
+        }
+    ],
+    "settings": {
+        "git.autoRepositoryDetection": "subFolders",
+        "git.openRepositoryInParentFolders": "always"
+    }
+}
